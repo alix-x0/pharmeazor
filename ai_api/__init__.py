@@ -2,13 +2,13 @@
 Pharmeazor AI API Package
 =========================
 Intelligent Pharmaceutical RAG Architecture:
-- Retrieval: Clinical section-aware chunking, BGE-M3 embeddings, Qdrant hybrid retrieval
-- Augmentation: Clinical Knowledge Graph, Ontology, and Subgraph Augmentation
+- Retrieval: Vector search (chunking, BGE-M3 embeddings, Qdrant hybrid retrieval)
+  and graph search (clinical knowledge graph, ontology, subgraph retrieval)
 - Generation: Baseline and Context-Enriched Groq LLM Generation
 """
 
 # Chunking Exports
-from ai_api.Retrieval.chunking import (
+from ai_api.Retrieval.vector_search.chunking import (
     DEFAULT_DATA_DIR,
     DEFAULT_PROCESSED_DIR,
     ChunkingConfig,
@@ -26,7 +26,7 @@ from ai_api.Retrieval.chunking import (
 )
 
 # Embedding & Vector Store Exports
-from ai_api.Retrieval.embedding import (
+from ai_api.Retrieval.vector_search.embedding import (
     BGEM3Embedder,
     EmbeddingConfig,
     EmbeddingOutput,
@@ -34,13 +34,13 @@ from ai_api.Retrieval.embedding import (
     embed_query,
     embed_texts,
 )
-from ai_api.Retrieval.vector_store import (
+from ai_api.Retrieval.vector_search.vector_store import (
     QdrantConfig,
     QdrantVectorStore,
     chunk_id_to_uuid,
     default_store,
 )
-from ai_api.Retrieval.retriever import (
+from ai_api.Retrieval.vector_search.retriever import (
     DrugRAGPipeline,
     IndexingStats,
     RetrievalResult,
@@ -48,6 +48,11 @@ from ai_api.Retrieval.retriever import (
     index_pharmaceutical_corpus,
     search_drugs,
 )
+
+from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
+from ai_api.Retrieval.Hybrid_Search.rrf_fusion import RRFFusion
+from ai_api.Retrieval.Keyword_Search.bm25_retrieval import BM25Config, BM25Retriever
+from ai_api.Retrieval.Semantic_Search.dense_retrieval import DenseRetriever
 
 # Knowledge Graph & Ontology Exports
 from ai_api.Augmentation.knowledge_graph.ontology import (
@@ -92,6 +97,14 @@ __all__ = [
     "default_pipeline",
     "index_pharmaceutical_corpus",
     "search_drugs",
+    # Unified Retrievers
+    "BaseRetriever",
+    "SearchQuery",
+    "SearchHit",
+    "BM25Config",
+    "BM25Retriever",
+    "DenseRetriever",
+    "RRFFusion",
     # Knowledge Graph Ontology
     "EntityType",
     "RelationType",

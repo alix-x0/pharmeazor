@@ -6,7 +6,7 @@ deterministic UUID point generation, Qdrant payload structuring, and seamless
 interoperability with `chunking.py`.
 
 Run:
-    python -m ai_api.Retrieval.test.embedding_test
+    python -m ai_api.Retrieval.vector_search.test.embedding_test
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 # Ensure project root is in sys.path
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Retrieval.chunking import (
+from ai_api.Retrieval.vector_search.chunking import (
     DEFAULT_DATA_DIR,
     ChunkingConfig,
     DrugChunk,
@@ -32,7 +32,7 @@ from ai_api.Retrieval.chunking import (
     chunk_corpus,
     chunk_document,
 )
-from ai_api.Retrieval import (
+from ai_api.Retrieval.vector_search import (
     BGEM3Embedder,
     DrugRAGPipeline,
     EmbeddingConfig,
@@ -57,7 +57,7 @@ class TestEmbeddingUnit(unittest.TestCase):
         self.assertEqual(cfg.dense_dim, 1024)
         self.assertEqual(cfg.max_length, 8192)
         self.assertTrue(cfg.return_dense)
-        self.assertTrue(cfg.return_sparse)
+        self.assertFalse(cfg.return_sparse)
         self.assertEqual(cfg.dense_vector_name, "dense")
         self.assertEqual(cfg.sparse_vector_name, "sparse")
 
@@ -118,14 +118,18 @@ class TestEmbeddingUnit(unittest.TestCase):
                 self.assertGreater(weight, 0.0)
 
     def test_embed_query(self):
-        """Test encoding a single user clinical question."""
+        """Test encoding a single user clinical question (dense by default, sparse optional)."""
         embedder = BGEM3Embedder()
         question = "Quelle est la dose maximale journalière de paracétamol chez l'adulte ?"
         dense_vec, sparse_vec = embedder.encode_query(question)
 
         self.assertEqual(len(dense_vec), 1024)
-        self.assertIsInstance(sparse_vec, dict)
-        self.assertGreater(len(sparse_vec), 0)
+        self.assertEqual(sparse_vec, {})
+
+        dense_vec_2, sparse_vec_2 = embedder.encode_query(question, return_sparse=True)
+        self.assertEqual(len(dense_vec_2), 1024)
+        self.assertIsInstance(sparse_vec_2, dict)
+        self.assertGreater(len(sparse_vec_2), 0)
 
 
 class TestChunkingAndQdrantIntegration(unittest.TestCase):
@@ -219,7 +223,7 @@ class TestChunkingAndQdrantIntegration(unittest.TestCase):
         self.assertIn("header", payload)
 
     def test_pipeline_with_mock_client(self):
-        """Test DrugRAGPipeline execution using a mock Qdrant client."""
+        """Test DrugRAGPipeline indexing + independent BM25/Dense/Hybrid RRF search."""
         mock_client = MagicMock()
         mock_client.collection_exists.return_value = False
         mock_client.upsert.return_value = True
@@ -232,9 +236,35 @@ class TestChunkingAndQdrantIntegration(unittest.TestCase):
 
         self.assertEqual(stats.total_chunks_processed, 3)
         self.assertEqual(stats.total_points_upserted, 3)
+        self.assertEqual(stats.bm25_chunks_indexed, 3)
         self.assertEqual(stats.failed_chunks, 0)
         self.assertTrue(mock_client.create_collection.called)
         self.assertTrue(mock_client.upsert.called)
+
+        # Mock Qdrant dense search response and verify all three modes work
+        from types import SimpleNamespace
+        mock_client.query_points.return_value.points = [
+            SimpleNamespace(
+                id=uuid.uuid4(),
+                score=0.92,
+                payload={
+                    "chunk_id": chunks[1].chunk_id,
+                    "content": chunks[1].content,
+                    "header": chunks[1].header,
+                    "section_category": "posology",
+                    "source": "anpp",
+                    "brand": "DOLIPRANE",
+                    "dci": "PARACÉTAMOL",
+                },
+            )
+        ]
+
+        bm25_res = pipeline.search("posologie 1000 mg", limit=2, mode="bm25")
+        sem_res = pipeline.search("posologie 1000 mg", limit=2, mode="semantic")
+        hyb_res = pipeline.search("posologie 1000 mg", limit=2, mode="hybrid", dense_weight=1.0, bm25_weight=1.0)
+        self.assertGreater(len(bm25_res), 0)
+        self.assertEqual(sem_res[0].chunk_id, chunks[1].chunk_id)
+        self.assertEqual(hyb_res[0].chunk_id, chunks[1].chunk_id)
 
 
 class TestRealDatasetChunkingToEmbeddings(unittest.TestCase):

@@ -4,8 +4,8 @@ from unittest.mock import MagicMock
 
 from qdrant_client.models import FieldCondition, Filter, MatchValue
 
-from ai_api.Retrieval.Search_Engine.base import SearchHit, SearchQuery
-from ai_api.Retrieval.Search_Engine.Semantic_Search.dense_retrieval import DenseRetriever
+from ai_api.Retrieval.vector_search.Search_Engine.base import SearchHit, SearchQuery
+from ai_api.Retrieval.vector_search.Search_Engine.Semantic_Search.dense_retrieval import DenseRetriever
 
 
 class TestDenseRetriever(unittest.TestCase):

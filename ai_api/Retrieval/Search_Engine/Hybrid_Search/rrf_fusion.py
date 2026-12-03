@@ -1,7 +1,7 @@
 from typing import Dict, List   
 from dataclasses import replace
 
-from ai_api.Retrieval.Search_Engine.base import BaseRetriever, SearchHit, SearchQuery
+from ai_api.Retrieval.vector_search.Search_Engine.base import BaseRetriever, SearchHit, SearchQuery
 
 class RRFFusion(BaseRetriever):
     def __init__(self, retrievers : list[BaseRetriever], k: int = 60):

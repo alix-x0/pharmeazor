@@ -4,7 +4,7 @@ Tests for base.py — SearchQuery, SearchHit, BaseRetriever.
 
 import unittest
 
-from ai_api.Retrieval.Search_Engine.base import (
+from ai_api.Retrieval.vector_search.Search_Engine.base import (
     SearchQuery,
     SearchHit,
     BaseRetriever,

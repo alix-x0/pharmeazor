@@ -1,8 +1,8 @@
 import unittest
 
-from ai_api.Retrieval.chunking import DrugChunk
-from ai_api.Retrieval.Search_Engine.base import SearchHit, SearchQuery
-from ai_api.Retrieval.Search_Engine.Keyword_Search.bm25_retrieval import BM25Retriever
+from ai_api.Retrieval.vector_search.chunking import DrugChunk
+from ai_api.Retrieval.vector_search.Search_Engine.base import SearchHit, SearchQuery
+from ai_api.Retrieval.vector_search.Search_Engine.Keyword_Search.bm25_retrieval import BM25Retriever
 
 
 def _chunk(chunk_id: str, content: str, category: str = "other") -> DrugChunk:

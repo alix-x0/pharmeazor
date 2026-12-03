@@ -1,8 +1,8 @@
 import logging
 from typing import List
 
-from ai_api.Retrieval.chunking import DrugChunk
-from ai_api.Retrieval.Search_Engine.base import SearchQuery, SearchHit, BaseRetriever
+from ai_api.Retrieval.vector_search.chunking import DrugChunk
+from ai_api.Retrieval.vector_search.Search_Engine.base import SearchQuery, SearchHit, BaseRetriever
 
 try:
     import bm25s

@@ -1,8 +1,8 @@
 import unittest
 
-from ai_api.Retrieval.chunking import DrugChunk
-from ai_api.Retrieval.Search_Engine.base import SearchQuery
-from ai_api.Retrieval.Search_Engine.Keyword_Search.bm25_retrieval import BM25Retriever
+from ai_api.Retrieval.vector_search.chunking import DrugChunk
+from ai_api.Retrieval.vector_search.Search_Engine.base import SearchQuery
+from ai_api.Retrieval.vector_search.Search_Engine.Keyword_Search.bm25_retrieval import BM25Retriever
 
 
 class _OrderedBackend:

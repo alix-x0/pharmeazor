@@ -39,16 +39,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.entity_extractor import (
+from ai_api.Retrieval.graph_search.entity_extractor import (
     EntityExtractor,
     make_entity_id,
     normalize_string,
 )
-from ai_api.Augmentation.knowledge_graph.entity_normalizer import (
+from ai_api.Retrieval.graph_search.entity_normalizer import (
     EntityNormalizer,
     default_normalizer,
 )
-from ai_api.Augmentation.knowledge_graph.ontology import (
+from ai_api.Retrieval.graph_search.ontology import (
     EntityType,
     InteractionSeverity,
     KGEntity,
@@ -56,7 +56,7 @@ from ai_api.Augmentation.knowledge_graph.ontology import (
     RelationType,
     SourceAuthority,
 )
-from ai_api.Augmentation.knowledge_graph.provenance import (
+from ai_api.Retrieval.graph_search.provenance import (
     ProvenanceRecord,
     validate_relation_grounding,
 )
@@ -324,7 +324,7 @@ class RelationshipExtractor:
         for equiv_name in doc.get("equivalents", []):
             if not equiv_name:
                 continue
-            from ai_api.Augmentation.knowledge_graph.entity_extractor import make_entity_id as _meid
+            from ai_api.Retrieval.graph_search.entity_extractor import make_entity_id as _meid
             equiv_id = _meid(EntityType.DRUG, equiv_name.strip())
             if drug_entity and equiv_id != drug_entity.id:
                 _add_rel(KGRelation(

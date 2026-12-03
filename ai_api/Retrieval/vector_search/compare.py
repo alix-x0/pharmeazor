@@ -1,116 +1,64 @@
 """
-Pharmeazor - Semaine 2 : Recherche par le Sens
-Étape 4 : Comparaison Mots-Clés vs Recherche Sémantique
-======================================================
-Démontre concrètement pourquoi la recherche vectorielle par le sens (BGE-M3)
-est indispensable dans le domaine médical par rapport à la recherche classique
-par mots-clés (lexicale / textuelle).
-
-Scénarios comparés :
---------------------
-1. Synonymie & Langage patient : "mal de tête" et "fièvre"
-   -> Mots-clés : ❌ Échoue (la notice officielle utilise "céphalées" et "états fébriles")
-   -> Sémantique : ✅ Trouve la section Indications immédiatement !
-
-2. Sécurité clinique (Contre-indications) : "maladie grave du foie"
-   -> Mots-clés : ❌ Échoue (la notice officielle écrit "insuffisance hépatocellulaire sévère")
-   -> Sémantique : ✅ Identifie la contre-indication critique !
-
-3. Précision stricte : "Doliprane 1000 mg 50 kg 4 heures"
-   -> Mots-clés : ✅ Efficace sur les chiffres exacts
-   -> Sémantique : ✅ Complète et ordonne par pertinence
-
-4. Question canonique Pharmeazor N1-01 (Benchmark v2) :
-   "Chez un adulte de 60 kg, quelle est la dose journalière maximale de DOLIPRANE 1000 mg..."
+Pharmeazor - Comparaison BM25 vs BGE-M3 Dense vs Hybride RRF
+============================================================
+Démontre la complémentarité entre la recherche lexicale (BM25),
+la recherche sémantique vectorielle (BGE-M3 Dense) et leur fusion (RRF).
 """
 
 from __future__ import annotations
 
 import argparse
-import re
 import sys
-import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional
 
 # Ensure project root in sys.path
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Retrieval.chunking import DEFAULT_DATA_DIR, DrugChunk, chunk_corpus
-from ai_api.Retrieval import (
+from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
+from ai_api.Retrieval.Hybrid_Search.rrf_fusion import RRFFusion
+from ai_api.Retrieval.Keyword_Search.bm25_retrieval import BM25Retriever
+from ai_api.Retrieval.vector_search.chunking import DEFAULT_DATA_DIR, DrugChunk, chunk_corpus
+from ai_api.Retrieval.vector_search import (
     BGEM3Embedder,
-    QdrantConfig,
     QdrantVectorStore,
     default_embedder,
     default_store,
 )
 
-FRENCH_STOP_WORDS: Set[str] = {
-    "le", "la", "les", "un", "une", "des", "du", "de", "d", "l",
-    "au", "aux", "et", "ou", "en", "dans", "pour", "par", "sur",
-    "ce", "cet", "cette", "ces", "est", "sont", "a", "ont", "qui",
-    "que", "quoi", "si", "on", "se", "sa", "son", "ses", "avec",
-    "sans", "sous", "chez", "quel", "quelle", "quels", "quelles",
-    "est-ce", "peut-on", "comment", "faire", "prendre", "donner",
-}
 
-
-# ---------------------------------------------------------------------------
-# 1. Moteur de Recherche par Mots-Clés (Lexicale Pure)
-# ---------------------------------------------------------------------------
-
-class KeywordSearchEngine:
-    """
-    Simule la recherche classique par mots-clés (type SQL LIKE, Elastic/BM25 simple, ou Ctrl+F).
-    Recherche la présence exacte des mots de la requête dans le texte des chunks.
-    """
+class KeywordSearchEngine(BaseRetriever):
+    """Wrapper `BM25Retriever` pour comparaison directe sur un jeu de chunks."""
 
     def __init__(self, chunks: List[DrugChunk]):
         self.chunks = chunks
+        self._bm25 = BM25Retriever()
+        if chunks:
+            self._bm25.index(chunks)
 
-    def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        # Nettoyage et extraction des mots significatifs de la question
-        raw_words = re.findall(r"[a-zA-ZÀ-ÿ0-9]+", query.lower())
-        keywords = [w for w in raw_words if w not in FRENCH_STOP_WORDS and len(w) > 1]
+    @property
+    def name(self) -> str:
+        return self._bm25.name
 
-        if not keywords:
-            return []
-
-        results = []
-        for chunk in self.chunks:
-            haystack = f"{chunk.header} {chunk.content}".lower()
-            haystack_words = set(re.findall(r"[a-zA-ZÀ-ÿ0-9]+", haystack))
-
-            matched_keywords = [k for k in keywords if k in haystack_words or k in haystack]
-            missing_keywords = [k for k in keywords if k not in matched_keywords]
-
-            # Score lexical : proportion de mots trouvés avec bonus de fréquence
-            match_count = len(matched_keywords)
-            if match_count > 0:
-                score = match_count / len(keywords)
-                results.append({
-                    "chunk": chunk,
-                    "score": round(score, 4),
-                    "matched_keywords": matched_keywords,
-                    "missing_keywords": missing_keywords,
-                    "total_query_keywords": len(keywords),
-                })
-
-        # Trier par score décroissant
-        results.sort(key=lambda x: x["score"], reverse=True)
-        return results[:top_k]
+    def search(self, query: SearchQuery | str, top_k: int = 3) -> Any:
+        if isinstance(query, SearchQuery):
+            return self._bm25.search(query)
+        hits = self._bm25.search(SearchQuery(text=query, limit=top_k))
+        by_id = {c.chunk_id: c for c in self.chunks}
+        return [
+            {"chunk": by_id[h.chunk_id], "score": round(h.score, 4), "rank": h.rank}
+            for h in hits
+            if h.chunk_id in by_id
+        ]
 
 
-# ---------------------------------------------------------------------------
-# 2. Moteur de Recherche Sémantique (Par le Sens / BGE-M3 + Qdrant)
-# ---------------------------------------------------------------------------
-
-class SemanticSearchEngine:
+class SemanticSearchEngine(BaseRetriever):
     """
-    Recherche vectorielle par le sens.
-    Transforme la requête en vecteur 1024-d et calcule la similarité cosinus avec les chunks.
+    Recherche vectorielle BGE-M3 Dense.
+    Utilise Qdrant via `DenseRetriever` si la collection existe, sinon calcule
+    la similarité cosinus en mémoire sur les chunks fournis (mode démo/offline).
     """
 
     def __init__(
@@ -124,6 +72,10 @@ class SemanticSearchEngine:
         self.store = store or default_store
         self._cached_embeddings: Optional[List[List[float]]] = None
 
+    @property
+    def name(self) -> str:
+        return "dense"
+
     def _ensure_embeddings(self) -> None:
         if self._cached_embeddings is not None:
             return
@@ -131,29 +83,43 @@ class SemanticSearchEngine:
         out = self.embedder.encode(texts, return_dense=True, return_sparse=False)
         self._cached_embeddings = out.dense
 
-    def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        # 1. Encodage sémantique de la question
-        query_dense, _ = self.embedder.encode_query(query)
+    def search(self, query: SearchQuery | str, top_k: int = 3) -> Any:
+        is_search_query = isinstance(query, SearchQuery)
+        query_text = query.text if is_search_query else query
+        limit = query.limit if is_search_query else top_k
+
+        query_dense, _ = self.embedder.encode_query(query_text, return_sparse=False)
         self._ensure_embeddings()
 
-        # 2. Similarité cosinus avec tous les chunks
         scored = []
         for i, chunk in enumerate(self.chunks):
             chunk_vec = self._cached_embeddings[i]  # type: ignore
-            # Produit scalaire (vecteurs déjà normalisés L2)
             similarity = sum(q * c for q, c in zip(query_dense, chunk_vec))
-            scored.append({
-                "chunk": chunk,
-                "score": round(float(similarity), 4),
-            })
+            scored.append((chunk, float(similarity)))
 
-        scored.sort(key=lambda x: x["score"], reverse=True)
-        return scored[:top_k]
+        scored.sort(key=lambda item: item[1], reverse=True)
+        top = scored[:limit]
 
+        if is_search_query:
+            return [
+                SearchHit(
+                    chunk_id=c.chunk_id,
+                    score=score,
+                    rank=rank,
+                    content=c.content,
+                    header=c.header,
+                    section_category=c.metadata.get("section_category", "other"),
+                    metadata={
+                        "source": c.metadata.get("source"),
+                        "brand": c.metadata.get("brand"),
+                        "dci": c.metadata.get("dci"),
+                    },
+                )
+                for rank, (c, score) in enumerate(top, start=1)
+            ]
 
-# ---------------------------------------------------------------------------
-# 3. Chargement des Chunks Réels du Projet (Dossier Paracétamol)
-# ---------------------------------------------------------------------------
+        return [{"chunk": c, "score": round(score, 4), "rank": rank} for rank, (c, score) in enumerate(top, start=1)]
+
 
 def load_sample_chunks() -> List[DrugChunk]:
     """Charge les chunks officiels de Doliprane (01_paracetamol) depuis data/outputs_data."""
@@ -163,7 +129,6 @@ def load_sample_chunks() -> List[DrugChunk]:
         if chunks:
             return chunks
 
-    # Fallback si le dossier n'est pas accessible : chunks synthétiques réalistes ANPP
     return [
         DrugChunk(
             chunk_id="chk_anpp_41_indications",
@@ -189,10 +154,6 @@ def load_sample_chunks() -> List[DrugChunk]:
     ]
 
 
-# ---------------------------------------------------------------------------
-# 4. Affichage Pédagogique de la Comparaison
-# ---------------------------------------------------------------------------
-
 def display_comparison_case(
     case_num: int,
     title: str,
@@ -201,6 +162,7 @@ def display_comparison_case(
     expected_category: str,
     kw_results: List[Dict[str, Any]],
     sem_results: List[Dict[str, Any]],
+    hyb_results: Optional[List[SearchHit]] = None,
 ) -> None:
     """Affiche une comparaison côte à côte claire et formatée."""
     print("\n" + "=" * 80)
@@ -211,59 +173,44 @@ def display_comparison_case(
     print(f"🎯 SECTION ATTENDUE : [{expected_category.upper()}]")
     print("-" * 80)
 
-    # 1. Recherche par Mots-Clés
-    print("\n[1] RECHERCHE PAR MOTS-CLÉS (Classique / Littérale) :")
+    print("\n[1] RECHERCHE LEXICALE (BM25) :")
     top_kw = kw_results[0] if kw_results else None
-    if top_kw and top_kw["score"] >= 0.3:
+    if top_kw and top_kw["score"] > 0:
         chk = top_kw["chunk"]
         is_correct = chk.metadata.get("section_category") == expected_category
         icon = "✅ SUCCÈS" if is_correct else "⚠️ MAUVAIS PASSAGE"
-        print(f"    {icon} (Score: {top_kw['score']:.2f}) | Section : {chk.metadata.get('section_category')}")
-        print(f"    Mots trouvés : {top_kw['matched_keywords']}")
-        print(f"    Mots absents : {top_kw['missing_keywords']}")
+        print(f"    {icon} (BM25 Score: {top_kw['score']:.4f}) | Section : {chk.metadata.get('section_category')}")
         print(f"    Extrait : \"{' '.join(chk.content.split())[:120]}...\"")
     else:
-        print("    ❌ ÉCHEC / SCORE FAIBLE : Aucun mot pertinent trouvé dans le texte médical.")
-        if top_kw:
-            print(f"    Mots trouvés : {top_kw['matched_keywords']} sur {top_kw['total_query_keywords']}")
+        print("    ❌ ÉCHEC : Aucun mot pertinent trouvé.")
 
-    # 2. Recherche Sémantique
-    print("\n[2] RECHERCHE SÉMANTIQUE (Par le Sens / BGE-M3 + Qdrant) :")
+    print("\n[2] RECHERCHE SÉMANTIQUE (BGE-M3 Dense) :")
     top_sem = sem_results[0] if sem_results else None
-    if top_sem and top_sem["score"] >= 0.5:
+    if top_sem:
         chk = top_sem["chunk"]
         is_correct = chk.metadata.get("section_category") == expected_category
-        icon = "✅ SUCCÈS CLASSIQUE" if is_correct else "⚠️ PASSAGE SECONDAIRE"
-        print(f"    {icon} (Similarité Sémantique: {top_sem['score']:.4f}) | Section : {chk.metadata.get('section_category')}")
+        icon = "✅ SUCCÈS" if is_correct else "⚠️ PASSAGE SECONDAIRE"
+        print(f"    {icon} (Similarité Cosinus: {top_sem['score']:.4f}) | Section : {chk.metadata.get('section_category')}")
         print(f"    Extrait : \"{' '.join(chk.content.split())[:140]}...\"")
-        print(f"    Explication IA : L'IA a compris le sens médical sans avoir besoin des mêmes mots exacts.")
     else:
-        print("    ❌ ÉCHEC : Similarité insuffisante.")
+        print("    ❌ ÉCHEC : Aucun résultat sémantique.")
 
-    # 3. Verdict
-    print("\n👉 CONCLUSION CLINIQUE :")
-    kw_cat = top_kw["chunk"].metadata.get("section_category") if top_kw else "none"
-    sem_cat = top_sem["chunk"].metadata.get("section_category") if top_sem else "none"
+    if hyb_results is not None:
+        print("\n[3] RECHERCHE HYBRIDE (BGE-M3 Dense + BM25 via RRF) :")
+        top_hyb = hyb_results[0] if hyb_results else None
+        if top_hyb:
+            is_correct = top_hyb.section_category == expected_category
+            icon = "✅ SUCCÈS" if is_correct else "⚠️ PASSAGE SECONDAIRE"
+            print(f"    {icon} (RRF Score: {top_hyb.score:.4f}) | Section : {top_hyb.section_category}")
+            print(f"    Extrait : \"{' '.join(top_hyb.content.split())[:140]}...\"")
 
-    if sem_cat == expected_category and kw_cat != expected_category:
-        print("    🏆 VICTOIRE SÉMANTIQUE : Les mots-clés ont échoué à cause du décalage de vocabulaire")
-        print("       (langage patient vs notice officielle). La recherche vectorielle a trouvé la bonne section.")
-    elif kw_cat == expected_category and sem_cat == expected_category:
-        print("    🤝 CONVERGENCE : Les deux méthodes réussissent car les termes techniques étaient explicites.")
-    else:
-        print("    🎯 Complémentarité requise (Recherche Hybride).")
     print("-" * 80)
 
 
-# ---------------------------------------------------------------------------
-# 5. Point d'Entrée & Démonstration
-# ---------------------------------------------------------------------------
-
 def run_all_comparisons() -> None:
-    """Exécute les 4 scénarios fondamentaux illustrant la comparaison."""
+    """Exécute les 4 scénarios fondamentaux illustrant BM25 vs BGE-M3 Dense vs RRF."""
     print("=" * 80)
-    print("PHARMEAZOR - SEMAINE 2 : COMPARAISON MOTS-CLÉS VS RECHERCHE SÉMANTIQUE")
-    print("Modèle : BAAI/bge-m3 (Dense 1024-d + Sparse) | Base : Monographies ANPP")
+    print("PHARMEAZOR : COMPARAISON BM25 VS BGE-M3 DENSE VS HYBRIDE RRF")
     print("=" * 80)
 
     chunks = load_sample_chunks()
@@ -271,58 +218,54 @@ def run_all_comparisons() -> None:
 
     kw_engine = KeywordSearchEngine(chunks)
     sem_engine = SemanticSearchEngine(chunks)
+    hyb_engine = RRFFusion([sem_engine, kw_engine])
 
-    # Scénario 1 : Le piège des synonymes (Langage patient)
-    q1 = "médicament pour soulager le mal de tête et la forte fièvre"
-    display_comparison_case(
-        case_num=1,
-        title="Synonymes et Langage Patient (Mal de tête vs Céphalées)",
-        query=q1,
-        explanation="Le patient cherche 'mal de tête' et 'fièvre'. L'ANPP écrit 'céphalées' et 'états fébriles'.",
-        expected_category="indications",
-        kw_results=kw_engine.search(q1, top_k=2),
-        sem_results=sem_engine.search(q1, top_k=2),
-    )
+    scenarios = [
+        (
+            1,
+            "Synonymes et Langage Patient (Mal de tête vs Céphalées)",
+            "médicament pour soulager le mal de tête et la forte fièvre",
+            "Le patient cherche 'mal de tête' et 'fièvre'. L'ANPP écrit 'céphalées' et 'états fébriles'.",
+            "indications",
+        ),
+        (
+            2,
+            "Sécurité Clinique (Maladie du Foie vs Insuffisance Hépatocellulaire)",
+            "est-ce que ce médicament est dangereux si le patient a une maladie grave du foie ?",
+            "Le patient utilise 'foie'. Le RCP officiel écrit 'insuffisance hépatocellulaire sévère'.",
+            "contraindications",
+        ),
+        (
+            3,
+            "Précision Numérique & Posologie Stricte (Dosage 1000 mg)",
+            "Doliprane 1000 mg 50 kg 4 heures",
+            "Requête très factuelle avec des chiffres stricts. BM25 est très précis ici.",
+            "posology",
+        ),
+        (
+            4,
+            "Question Canonique Projet RCR N1-01 (Dose maximale & Seuil de poids)",
+            "Chez un adulte de 60 kg, quelle est la dose journalière maximale de DOLIPRANE 1000 mg en règle générale, et dans quelle condition peut-on aller jusqu'à 4 g par jour ?",
+            "Question d'évaluation complète du benchmark Pharmeazor v2.",
+            "posology",
+        ),
+    ]
 
-    # Scénario 2 : Sécurité clinique critique (Contre-indication hépatique)
-    q2 = "est-ce que ce médicament est dangereux si le patient a une maladie grave du foie ?"
-    display_comparison_case(
-        case_num=2,
-        title="Sécurité Clinique (Maladie du Foie vs Insuffisance Hépatocellulaire)",
-        query=q2,
-        explanation="Le patient utilise 'foie'. Le RCP officiel écrit 'insuffisance hépatocellulaire sévère'.",
-        expected_category="contraindications",
-        kw_results=kw_engine.search(q2, top_k=2),
-        sem_results=sem_engine.search(q2, top_k=2),
-    )
-
-    # Scénario 3 : Précision posologique stricte (Nombres et Dosages exacts)
-    q3 = "Doliprane 1000 mg 50 kg 4 heures"
-    display_comparison_case(
-        case_num=3,
-        title="Précision Numérique & Posologie Stricte (Dosage 1000 mg)",
-        query=q3,
-        explanation="Requête très factuelle avec des chiffres stricts. Les mots-clés sont très précis ici.",
-        expected_category="posology",
-        kw_results=kw_engine.search(q3, top_k=2),
-        sem_results=sem_engine.search(q3, top_k=2),
-    )
-
-    # Scénario 4 : Question Canonique N1-01 du projet RCR
-    q4 = "Chez un adulte de 60 kg, quelle est la dose journalière maximale de DOLIPRANE 1000 mg en règle générale, et dans quelle condition peut-on aller jusqu'à 4 g par jour ?"
-    display_comparison_case(
-        case_num=4,
-        title="Question Canonique Projet RCR N1-01 (Dose maximale & Seuil de poids)",
-        query=q4,
-        explanation="Question d'évaluation complète du benchmark Pharmeazor v2.",
-        expected_category="posology",
-        kw_results=kw_engine.search(q4, top_k=2),
-        sem_results=sem_engine.search(q4, top_k=2),
-    )
+    for num, title, q, expl, cat in scenarios:
+        display_comparison_case(
+            case_num=num,
+            title=title,
+            query=q,
+            explanation=expl,
+            expected_category=cat,
+            kw_results=kw_engine.search(q, top_k=2),
+            sem_results=sem_engine.search(q, top_k=2),
+            hyb_results=hyb_engine.search(SearchQuery(text=q, limit=2)),
+        )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Comparer Mots-Clés et Recherche Sémantique (Semaine 2)")
+    parser = argparse.ArgumentParser(description="Comparer BM25, BGE-M3 Dense et Hybride RRF")
     parser.add_argument("query", nargs="?", default=None, help="Question personnalisée à tester")
     args = parser.parse_args()
 
@@ -330,15 +273,17 @@ def main() -> None:
         chunks = load_sample_chunks()
         kw_engine = KeywordSearchEngine(chunks)
         sem_engine = SemanticSearchEngine(chunks)
+        hyb_engine = RRFFusion([sem_engine, kw_engine])
 
         display_comparison_case(
             case_num=1,
             title="Question Personnalisée",
             query=args.query,
-            explanation="Comparaison directe de votre requête en mots-clés vs sémantique.",
+            explanation="Comparaison directe de votre requête en BM25 vs BGE-M3 Dense vs Hybride RRF.",
             expected_category="posology",
             kw_results=kw_engine.search(args.query, top_k=2),
             sem_results=sem_engine.search(args.query, top_k=2),
+            hyb_results=hyb_engine.search(SearchQuery(text=args.query, limit=2)),
         )
     else:
         run_all_comparisons()

@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from ai_api.Augmentation.knowledge_graph.ontology import KGRelation
+from ai_api.Retrieval.graph_search.ontology import KGRelation
 
 logger = logging.getLogger(__name__)
 

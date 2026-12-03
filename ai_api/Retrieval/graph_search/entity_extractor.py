@@ -23,7 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.ontology import EntityType, KGEntity, SourceAuthority
+from ai_api.Retrieval.graph_search.ontology import EntityType, KGEntity, SourceAuthority
 
 
 def normalize_string(s: str) -> str:

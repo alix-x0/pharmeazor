@@ -13,7 +13,7 @@ start-qdrant.bat
 ```
 Or run from PowerShell / Command Prompt:
 ```powershell
-cd "c:\Users\dell\Desktop\project RCR\qdrant"
+cd "ai_api/Retrieval/vector_search/qdrant"
 .\qdrant.exe --config-path config/config.yaml
 ```
 
@@ -21,14 +21,14 @@ Once started:
 - 🖥️ **Web Dashboard UI**: [http://localhost:6333/dashboard](http://localhost:6333/dashboard)
 - 🌐 **REST API**: `http://localhost:6333`
 - ⚡ **gRPC API**: `localhost:6334`
-- 💾 **Storage Location**: `project RCR\qdrant\storage`
+- 💾 **Storage Location**: `ai_api/Retrieval/vector_search/qdrant/storage`
 
 ---
 
 ### Option 2: Docker Compose
 If you have Docker Desktop running:
 ```powershell
-cd "c:\Users\dell\Desktop\project RCR\qdrant"
+cd "ai_api/Retrieval/vector_search/qdrant"
 docker-compose up -d
 ```
 
@@ -40,7 +40,7 @@ You can also use Qdrant directly inside your Python backend without running any 
 from qdrant_client import QdrantClient
 
 # Embedded storage directly in the project folder:
-client = QdrantClient(path="c:/Users/dell/Desktop/project RCR/qdrant/storage")
+client = QdrantClient(path="ai_api/Retrieval/vector_search/qdrant/storage")
 ```
 
 ---
@@ -49,7 +49,7 @@ client = QdrantClient(path="c:/Users/dell/Desktop/project RCR/qdrant/storage")
 
 The Python SDK `qdrant-client` is installed. Run the test script to verify:
 ```powershell
-python "c:\Users\dell\Desktop\project RCR\qdrant\test_qdrant.py"
+python ai_api/Retrieval/vector_search/qdrant/test_qdrant.py
 ```
 
 ### Basic Code Example:
@@ -86,7 +86,7 @@ results = client.query_points(
 
 ## 📁 Directory Structure
 ```
-project RCR/qdrant/
+ai_api/Retrieval/vector_search/qdrant/
 ├── qdrant.exe             # Native Qdrant binary
 ├── start-qdrant.bat       # Quick launcher script
 ├── docker-compose.yml     # Docker setup

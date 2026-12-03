@@ -17,12 +17,12 @@ from typing import Any, Dict, List, Optional
 logger = logging.getLogger(__name__)
 
 # Ensure project root in path
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Retrieval.chunking import DrugChunk
-from ai_api.Retrieval.embedding import EmbeddingConfig
+from ai_api.Retrieval.vector_search.chunking import DrugChunk
+from ai_api.Retrieval.vector_search.embedding import EmbeddingConfig
 
 # Optional Qdrant dependency with safe dataclass stand-ins
 _QDRANT_AVAILABLE = False
@@ -149,7 +149,7 @@ class QdrantVectorStore:
             self._client = client
             return self._client
         except Exception as e:
-            fallback_path = PROJECT_ROOT / "qdrant" / "storage"
+            fallback_path = Path(__file__).resolve().parent / "qdrant" / "storage"
             fallback_path.mkdir(parents=True, exist_ok=True)
             logger.warning(
                 "Qdrant server at %s is not running (%s). "
@@ -187,7 +187,11 @@ class QdrantVectorStore:
                 logger.info("Collection '%s' already exists in Qdrant. Skipping creation.", target)
                 return True
 
-        logger.info("Creating Qdrant collection '%s' with Dense (1024-d) + Sparse vectors...", target)
+        logger.info(
+            "Creating Qdrant collection '%s' (Dense 1024-d%s)...",
+            target,
+            " + Sparse vectors" if self.embedding_config.return_sparse else " only; BM25 handles lexical search",
+        )
 
         vectors_config = {
             self.embedding_config.dense_vector_name: VectorParams(
@@ -196,17 +200,18 @@ class QdrantVectorStore:
             )
         }
 
-        sparse_vectors_config = {
-            self.embedding_config.sparse_vector_name: SparseVectorParams(
-                index=SparseIndexParams(on_disk=self.config.on_disk_payload)
-            )
+        create_kwargs: Dict[str, Any] = {
+            "collection_name": target,
+            "vectors_config": vectors_config,
         }
+        if self.embedding_config.return_sparse:
+            create_kwargs["sparse_vectors_config"] = {
+                self.embedding_config.sparse_vector_name: SparseVectorParams(
+                    index=SparseIndexParams(on_disk=self.config.on_disk_payload)
+                )
+            }
 
-        client.create_collection(
-            collection_name=target,
-            vectors_config=vectors_config,
-            sparse_vectors_config=sparse_vectors_config,
-        )
+        client.create_collection(**create_kwargs)
 
         # Provision payload indexes for rapid metadata filtering
         filter_indexes = [

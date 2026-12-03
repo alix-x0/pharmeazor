@@ -23,6 +23,10 @@ class SearchHit:
     section_category: str
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def text(self) -> str:
+        return f"{self.header}\n\n{self.content}" if self.header else self.content
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "chunk_id": self.chunk_id,
@@ -39,11 +43,11 @@ class BaseRetriever(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """Return the name of the method used """
+        """Return the name of the retrieval method."""
 
     @abstractmethod
     def search(self, query: SearchQuery) -> List[SearchHit]:
-        """Return the Ranked List after searching """
+        """Return the ranked list of hits for the given query."""
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(name={self.name!r})"

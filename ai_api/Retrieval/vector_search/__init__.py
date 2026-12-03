@@ -1,14 +1,14 @@
 """
-Pharmeazor Retrieval Package
-============================
-Subsystem for Domain-Aware Pharmaceutical Retrieval & RAG:
+Pharmeazor Vector Search Subsystem
+==================================
+Domain-Aware Pharmaceutical Retrieval & RAG:
 - chunking.py: Clinical section-aware chunking engine
 - embedding.py: BGE-M3 dense & sparse multilingual embedder
 - vector_store.py: Qdrant vector database store manager
 - retriever.py: Hybrid search (RRF) & indexing pipeline orchestrator
 """
 
-from ai_api.Retrieval.chunking import (
+from ai_api.Retrieval.vector_search.chunking import (
     DEFAULT_DATA_DIR,
     DEFAULT_PROCESSED_DIR,
     ChunkingConfig,
@@ -27,7 +27,7 @@ from ai_api.Retrieval.chunking import (
     get_all_dossiers,
     normalize_section_key,
 )
-from ai_api.Retrieval.embedding import (
+from ai_api.Retrieval.vector_search.embedding import (
     BGEM3Embedder,
     EmbeddingConfig,
     EmbeddingOutput,
@@ -35,7 +35,7 @@ from ai_api.Retrieval.embedding import (
     embed_query,
     embed_texts,
 )
-from ai_api.Retrieval.retriever import (
+from ai_api.Retrieval.vector_search.retriever import (
     DrugRAGPipeline,
     IndexingStats,
     RetrievalResult,
@@ -43,7 +43,7 @@ from ai_api.Retrieval.retriever import (
     index_pharmaceutical_corpus,
     search_drugs,
 )
-from ai_api.Retrieval.vector_store import (
+from ai_api.Retrieval.vector_search.vector_store import (
     QdrantConfig,
     QdrantVectorStore,
     chunk_id_to_uuid,

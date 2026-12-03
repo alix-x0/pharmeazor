@@ -1,85 +1,48 @@
 """
-Pharmeazor RAG System - Comparaison Recherche par Mots-Clés vs Recherche Sémantique
-==================================================================================
+Pharmeazor RAG System - Comparaison BM25 vs Recherche Sémantique BGE-M3 vs Hybride RRF
+======================================================================================
 Module d'évaluation et de benchmark comparatif entre :
-1. Recherche par Mots-Clés (Recherche Lexicale / Sparse / BM25)
-2. Recherche Sémantique (Dense 1024-d / BGE-M3)
-3. Recherche Hybride (Dense + Sparse avec Reciprocal Rank Fusion - RRF)
-
-Objectifs de l'Analyse :
-------------------------
-- Mettre en évidence les forces et faiblesses respectives de chaque approche sur
-  le corpus pharmaceutique algérien et international (ANPP, BDPM, Pharmnet, DailyMed).
-- Déterminer les cas où la recherche lexicale est indispensable (dosages exacts, DCI,
-  noms de marques, seuils de poids).
-- Déterminer les cas où la recherche sémantique est supérieure (synonymie clinique,
-  paraphrases, langage patient vs termes médicaux : "maux de tête" vs "céphalées",
-  "fièvre" vs "états fébriles", "maladie du foie" vs "insuffisance hépatocellulaire").
-- Prouver la supériorité de la recherche hybride (RRF) pour la sécurité clinique.
+1. Recherche Lexicale (BM25)
+2. Recherche Sémantique (BGE-M3 Dense 1024-d via Qdrant)
+3. Recherche Hybride (BGE-M3 Dense + BM25 avec Reciprocal Rank Fusion - RRF)
 
 Run:
-    python -m ai_api.Retrieval.test.compare_test
+    python -m ai_api.Retrieval.vector_search.test.compare_test
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import logging
-import math
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
+from typing import Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
 # Ensure package root is in sys.path
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Retrieval.chunking import (
-    DEFAULT_DATA_DIR,
-    DrugChunk,
-    DrugChunker,
-    chunk_corpus,
+from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
+from ai_api.Retrieval.Hybrid_Search.rrf_fusion import RRFFusion
+from ai_api.Retrieval.Keyword_Search.bm25_retrieval import (
+    BM25Config,
+    BM25Retriever,
+    DEFAULT_BM25_INDEX_DIR,
 )
-from ai_api.Retrieval import (
+from ai_api.Retrieval.Semantic_Search.dense_retrieval import DenseRetriever
+from ai_api.Retrieval.vector_search.chunking import DEFAULT_DATA_DIR, chunk_corpus
+from ai_api.Retrieval.vector_search import (
     BGEM3Embedder,
-    DrugRAGPipeline,
-    EmbeddingConfig,
-    QdrantConfig,
     QdrantVectorStore,
-    RetrievalResult,
     default_embedder,
     default_store,
 )
 
-try:
-    from qdrant_client.models import (
-        FieldCondition,
-        Filter,
-        Fusion,
-        FusionQuery,
-        MatchValue,
-        Prefetch,
-        SparseVector,
-    )
-except ImportError:
-    FieldCondition = None  # type: ignore
-    Filter = None  # type: ignore
-    Fusion = None  # type: ignore
-    FusionQuery = None  # type: ignore
-    MatchValue = None  # type: ignore
-    Prefetch = None  # type: ignore
-    SparseVector = None  # type: ignore
-
-
-# ---------------------------------------------------------------------------
-# Scénarios de Test Canoniques
-# ---------------------------------------------------------------------------
 
 @dataclass
 class SearchBenchmarkCase:
@@ -143,10 +106,6 @@ CANONICAL_SCENARIOS: List[SearchBenchmarkCase] = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# Structures de Données pour la Comparaison
-# ---------------------------------------------------------------------------
-
 @dataclass
 class SearchResultItem:
     """Résultat unique issu d'une méthode de recherche."""
@@ -160,6 +119,21 @@ class SearchResultItem:
     dci: str
     source: str
 
+    @classmethod
+    def from_hit(cls, hit: SearchHit) -> SearchResultItem:
+        md = hit.metadata or {}
+        return cls(
+            rank=hit.rank,
+            score=float(hit.score),
+            chunk_id=hit.chunk_id,
+            header=hit.header,
+            content=hit.content,
+            section_category=hit.section_category,
+            brand=md.get("brand") or "",
+            dci=md.get("dci") or "",
+            source=md.get("source") or "",
+        )
+
     def snippet(self, max_chars: int = 140) -> str:
         clean = " ".join(self.content.split())
         return clean[:max_chars] + ("..." if len(clean) > max_chars else "")
@@ -167,16 +141,16 @@ class SearchResultItem:
 
 @dataclass
 class ComparisonMetrics:
-    """Métriques comparatives entre mots-clés, sémantique et hybride."""
+    """Métriques comparatives entre BM25, sémantique BGE-M3 et hybride RRF."""
     query: str
     keyword_count: int
     semantic_count: int
     hybrid_count: int
-    jaccard_keyword_semantic: float       # Chevauchement entre mots-clés et sémantique
-    jaccard_semantic_hybrid: float        # Chevauchement sémantique vs hybride
-    jaccard_keyword_hybrid: float         # Chevauchement mots-clés vs hybride
-    semantic_unique_chunks: List[str]     # Chunks trouvés uniquement par sémantique
-    keyword_unique_chunks: List[str]      # Chunks trouvés uniquement par mots-clés
+    jaccard_keyword_semantic: float
+    jaccard_semantic_hybrid: float
+    jaccard_keyword_hybrid: float
+    semantic_unique_chunks: List[str]
+    keyword_unique_chunks: List[str]
     execution_time_ms: Dict[str, float]
 
 
@@ -191,135 +165,67 @@ class QueryComparisonResult:
     scenario: Optional[SearchBenchmarkCase] = None
 
 
-# ---------------------------------------------------------------------------
-# Moteur de Comparaison
-# ---------------------------------------------------------------------------
-
 class SearchComparator:
     """
     Exécute et compare les trois modes de recherche :
-    1. Mots-clés (Sparse lexical weights)
-    2. Sémantique (Dense 1024-d BGE-M3)
-    3. Hybride (Fusion RRF)
+    1. BM25 (Lexical via `BM25Retriever`)
+    2. Sémantique (BGE-M3 Dense 1024-d via `DenseRetriever`)
+    3. Hybride (Fusion RRF via `RRFFusion`)
     """
 
     def __init__(
         self,
         embedder: Optional[BGEM3Embedder] = None,
         vector_store: Optional[QdrantVectorStore] = None,
+        bm25_retriever: Optional[BM25Retriever] = None,
+        dense_retriever: Optional[DenseRetriever] = None,
+        hybrid_retriever: Optional[RRFFusion] = None,
+        bm25_index_path: Optional[Path] = None,
+        bm25_config: Optional[BM25Config] = None,
+        rrf_k: int = 60,
+        dense_weight: float = 1.0,
+        bm25_weight: float = 1.0,
     ):
         self.embedder = embedder or default_embedder
         self.vector_store = vector_store or default_store
+        self.bm25_index_path = Path(bm25_index_path) if bm25_index_path else DEFAULT_BM25_INDEX_DIR
+        self.bm25_config = bm25_config or BM25Config()
 
-    def _execute_qdrant_query(
+        self.dense_retriever = dense_retriever or DenseRetriever(
+            embedder=self.embedder,
+            vector_store=self.vector_store,
+        )
+        self.bm25_retriever = bm25_retriever or self._init_bm25()
+        self.hybrid_retriever = hybrid_retriever or RRFFusion(
+            retrievers=[self.dense_retriever, self.bm25_retriever],
+            k=rrf_k,
+            weights=[dense_weight, bm25_weight],
+        )
+
+    def _init_bm25(self) -> BM25Retriever:
+        if (self.bm25_index_path / "chunks.jsonl").exists():
+            return BM25Retriever.load(self.bm25_index_path, config=self.bm25_config)
+        retriever = BM25Retriever(config=self.bm25_config)
+        if DEFAULT_DATA_DIR.exists():
+            chunks = list(chunk_corpus(DEFAULT_DATA_DIR))
+            if chunks:
+                retriever.index(chunks)
+        return retriever
+
+    def _run_retriever(
         self,
-        mode: str,
-        query: str,
-        limit: int = 5,
-        filter_dci: Optional[str] = None,
-        filter_category: Optional[str] = None,
+        retriever: BaseRetriever,
+        search_query: SearchQuery,
     ) -> Tuple[List[SearchResultItem], float]:
-        """Exécute une requête selon le mode spécifié et mesure le temps d'exécution."""
-        start_time = time.time()
-        client = self.vector_store.get_client()
-        target = self.vector_store.config.collection_name
-
-        dense_name = self.vector_store.embedding_config.dense_vector_name
-        sparse_name = self.vector_store.embedding_config.sparse_vector_name
-
-        # Construction des filtres
-        must_conditions = []
-        if filter_dci:
-            must_conditions.append(FieldCondition(key="dci", match=MatchValue(value=filter_dci)))
-        if filter_category:
-            must_conditions.append(FieldCondition(key="section_category", match=MatchValue(value=filter_category)))
-        q_filter = Filter(must=must_conditions) if must_conditions else None
-
-        # 1. Encodage BGE-M3
-        dense_vec, sparse_dict = self.embedder.encode_query(query)
-        items: List[SearchResultItem] = []
-
+        start = time.perf_counter()
         try:
-            # Mode A : Sémantique Seule (Vecteur dense 1024-d)
-            if mode == "semantic":
-                response = client.query_points(
-                    collection_name=target,
-                    query=dense_vec,
-                    using=dense_name,
-                    limit=limit,
-                    query_filter=q_filter,
-                )
-                points = response.points
-
-            # Mode B : Mots-clés Seuls (Vecteur creux / Sparse lexical weights)
-            elif mode == "keyword":
-                if not sparse_dict:
-                    return [], 0.0
-
-                indices = list(sparse_dict.keys())
-                values = list(sparse_dict.values())
-                sparse_obj = SparseVector(indices=indices, values=values)
-
-                response = client.query_points(
-                    collection_name=target,
-                    query=sparse_obj,
-                    using=sparse_name,
-                    limit=limit,
-                    query_filter=q_filter,
-                )
-                points = response.points
-
-            # Mode C : Hybride (Dense + Sparse avec RRF)
-            elif mode == "hybrid":
-                if sparse_dict:
-                    sparse_indices = list(sparse_dict.keys())
-                    sparse_values = list(sparse_dict.values())
-                    sparse_obj = SparseVector(indices=sparse_indices, values=sparse_values)
-
-                    prefetch = [
-                        Prefetch(query=dense_vec, using=dense_name, limit=limit * 3, filter=q_filter),
-                        Prefetch(query=sparse_obj, using=sparse_name, limit=limit * 3, filter=q_filter),
-                    ]
-                    response = client.query_points(
-                        collection_name=target,
-                        prefetch=prefetch,
-                        query=FusionQuery(fusion=Fusion.RRF),
-                        limit=limit,
-                    )
-                    points = response.points
-                else:
-                    response = client.query_points(
-                        collection_name=target,
-                        query=dense_vec,
-                        using=dense_name,
-                        limit=limit,
-                        query_filter=q_filter,
-                    )
-                    points = response.points
-            else:
-                raise ValueError(f"Mode de recherche inconnu : {mode}")
-
-            for rank, hit in enumerate(points, start=1):
-                p = hit.payload or {}
-                items.append(
-                    SearchResultItem(
-                        rank=rank,
-                        score=float(hit.score or 0.0),
-                        chunk_id=p.get("chunk_id", str(hit.id)),
-                        header=p.get("header", ""),
-                        content=p.get("content", ""),
-                        section_category=p.get("section_category", "other"),
-                        brand=p.get("brand", ""),
-                        dci=p.get("dci", ""),
-                        source=p.get("source", ""),
-                    )
-                )
-
+            hits = retriever.search(search_query)
+            items = [SearchResultItem.from_hit(hit) for hit in hits]
         except Exception as e:
-            logger.error("Erreur lors de l'exécution de la requête Qdrant (%s, mode=%s): %s", query, mode, e)
-
-        elapsed = (time.time() - start_time) * 1000.0
-        return items, elapsed
+            logger.error("Erreur lors de l'exécution du retriever %s: %s", retriever.name, e)
+            items = []
+        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        return items, elapsed_ms
 
     def compare(
         self,
@@ -327,23 +233,24 @@ class SearchComparator:
         limit: int = 5,
         filter_dci: Optional[str] = None,
         filter_category: Optional[str] = None,
+        filter_source: Optional[str] = None,
+        filter_brand: Optional[str] = None,
         scenario: Optional[SearchBenchmarkCase] = None,
     ) -> QueryComparisonResult:
-        """
-        Exécute la comparaison pour une requête donnée et calcule les métriques de concordance.
-        """
-        # 1. Exécution des trois modes
-        keyword_res, t_kw = self._execute_qdrant_query(
-            "keyword", query, limit=limit, filter_dci=filter_dci, filter_category=filter_category
-        )
-        semantic_res, t_sem = self._execute_qdrant_query(
-            "semantic", query, limit=limit, filter_dci=filter_dci, filter_category=filter_category
-        )
-        hybrid_res, t_hyb = self._execute_qdrant_query(
-            "hybrid", query, limit=limit, filter_dci=filter_dci, filter_category=filter_category
+        """Exécute la comparaison pour une requête donnée et calcule les métriques."""
+        search_query = SearchQuery(
+            text=query,
+            limit=limit,
+            filter_dci=filter_dci,
+            filter_category=filter_category,
+            filter_source=filter_source,
+            filter_brand=filter_brand,
         )
 
-        # 2. Calcul des métriques de chevauchement (Jaccard)
+        keyword_res, t_kw = self._run_retriever(self.bm25_retriever, search_query)
+        semantic_res, t_sem = self._run_retriever(self.dense_retriever, search_query)
+        hybrid_res, t_hyb = self._run_retriever(self.hybrid_retriever, search_query)
+
         kw_ids = {r.chunk_id for r in keyword_res}
         sem_ids = {r.chunk_id for r in semantic_res}
         hyb_ids = {r.chunk_id for r in hybrid_res}
@@ -354,25 +261,18 @@ class SearchComparator:
             union = s1 | s2
             return len(s1 & s2) / len(union) if union else 0.0
 
-        j_kw_sem = jaccard(kw_ids, sem_ids)
-        j_sem_hyb = jaccard(sem_ids, hyb_ids)
-        j_kw_hyb = jaccard(kw_ids, hyb_ids)
-
-        sem_unique = list(sem_ids - kw_ids)
-        kw_unique = list(kw_ids - sem_ids)
-
         metrics = ComparisonMetrics(
             query=query,
             keyword_count=len(keyword_res),
             semantic_count=len(semantic_res),
             hybrid_count=len(hybrid_res),
-            jaccard_keyword_semantic=round(j_kw_sem, 3),
-            jaccard_semantic_hybrid=round(j_sem_hyb, 3),
-            jaccard_keyword_hybrid=round(j_kw_hyb, 3),
-            semantic_unique_chunks=sem_unique,
-            keyword_unique_chunks=kw_unique,
+            jaccard_keyword_semantic=round(jaccard(kw_ids, sem_ids), 3),
+            jaccard_semantic_hybrid=round(jaccard(sem_ids, hyb_ids), 3),
+            jaccard_keyword_hybrid=round(jaccard(kw_ids, hyb_ids), 3),
+            semantic_unique_chunks=list(sem_ids - kw_ids),
+            keyword_unique_chunks=list(kw_ids - sem_ids),
             execution_time_ms={
-                "keyword": round(t_kw, 1),
+                "bm25": round(t_kw, 1),
                 "semantic": round(t_sem, 1),
                 "hybrid": round(t_hyb, 1),
             },
@@ -403,10 +303,6 @@ class SearchComparator:
         return results
 
 
-# ---------------------------------------------------------------------------
-# Formatage et Affichage des Résultats
-# ---------------------------------------------------------------------------
-
 def format_comparison_terminal(res: QueryComparisonResult) -> str:
     """Formate les résultats d'une comparaison pour affichage clair en console."""
     lines = []
@@ -419,15 +315,16 @@ def format_comparison_terminal(res: QueryComparisonResult) -> str:
     lines.append(f"REQUÊTE     : \"{res.query}\"")
     lines.append("=" * 80)
 
-    # Métriques synthétiques
     m = res.metrics
-    lines.append(f"\nMÉTRIQUES DE CORRÉLATION :")
-    lines.append(f"  • Chevauchement Mots-Clés vs Sémantique (Jaccard) : {m.jaccard_keyword_semantic * 100:.1f}%")
-    lines.append(f"  • Chevauchement Sémantique vs Hybride           : {m.jaccard_semantic_hybrid * 100:.1f}%")
-    lines.append(f"  • Chevauchement Mots-Clés vs Hybride            : {m.jaccard_keyword_hybrid * 100:.1f}%")
-    lines.append(f"  • Temps de réponse : Mots-clés: {m.execution_time_ms['keyword']}ms | Sémantique: {m.execution_time_ms['semantic']}ms | Hybride: {m.execution_time_ms['hybrid']}ms")
+    lines.append("\nMÉTRIQUES DE CORRÉLATION :")
+    lines.append(f"  • Chevauchement BM25 vs Sémantique (Jaccard) : {m.jaccard_keyword_semantic * 100:.1f}%")
+    lines.append(f"  • Chevauchement Sémantique vs Hybride        : {m.jaccard_semantic_hybrid * 100:.1f}%")
+    lines.append(f"  • Chevauchement BM25 vs Hybride              : {m.jaccard_keyword_hybrid * 100:.1f}%")
+    lines.append(
+        f"  • Temps de réponse : BM25: {m.execution_time_ms['bm25']}ms | "
+        f"Sémantique: {m.execution_time_ms['semantic']}ms | Hybride: {m.execution_time_ms['hybrid']}ms"
+    )
 
-    # Tableaux comparatifs
     def format_column(title: str, items: List[SearchResultItem]) -> List[str]:
         col = [f"\n--- {title.upper()} (Top {len(items)}) ---"]
         if not items:
@@ -439,20 +336,19 @@ def format_comparison_terminal(res: QueryComparisonResult) -> str:
             col.append(f"      Extrait: {item.snippet(110)}")
         return col
 
-    lines.extend(format_column("1. Recherche par Mots-Clés (Sparse / Lexicale)", res.keyword_results))
-    lines.extend(format_column("2. Recherche Sémantique (Dense 1024-d / BGE-M3)", res.semantic_results))
-    lines.extend(format_column("3. Recherche Hybride (Dense + Sparse RRF)", res.hybrid_results))
+    lines.extend(format_column("1. Recherche Lexicale (BM25)", res.keyword_results))
+    lines.extend(format_column("2. Recherche Sémantique (BGE-M3 Dense)", res.semantic_results))
+    lines.extend(format_column("3. Recherche Hybride (BGE-M3 Dense + BM25 RRF)", res.hybrid_results))
 
-    # Analyse clinique déduite
     lines.append("\n--- ANALYSE CLINIQUE COMPARATIVE ---")
     if m.jaccard_keyword_semantic < 0.4:
-        lines.append("  ⚠️  Divergence élevée entre mots-clés et sémantique :")
-        lines.append("      La recherche sémantique capture les paraphrases et synonymes que la recherche")
-        lines.append("      lexicale ignore complètement, tandis que la recherche lexicale ancre les termes exacts.")
+        lines.append("  ⚠️  Divergence élevée entre BM25 et sémantique :")
+        lines.append("      La recherche sémantique capture les paraphrases et synonymes que BM25")
+        lines.append("      ignore, tandis que BM25 ancre les termes exacts et dosages.")
     else:
         lines.append("  ✅  Forte convergence : les termes de la requête sont explicites et alignés avec le texte médical.")
 
-    lines.append(f"  🎯  La Recherche Hybride sélectionne le consensus optimal en combinant précision et rappel.")
+    lines.append("  🎯  La Recherche Hybride (RRF) combine précision lexicale et rappel sémantique.")
     lines.append("-" * 80)
 
     return "\n".join(lines)
@@ -461,12 +357,12 @@ def format_comparison_terminal(res: QueryComparisonResult) -> str:
 def generate_markdown_report(results: List[QueryComparisonResult]) -> str:
     """Génère un rapport d'évaluation complet au format GitHub Flavored Markdown."""
     doc = []
-    doc.append("# Évaluation Comparative : Mots-Clés vs Recherche Sémantique vs Recherche Hybride")
-    doc.append("\nSystème RAG Pharmeazor | Modèle BAAI/bge-m3 | Base Vectorielle Qdrant\n")
-    doc.append("Ce benchmark analyse les différences fondamentales entre la **recherche par mots-clés** (lexicale / sparse), la **recherche sémantique dense** (vecteurs 1024-d), et la **recherche hybride** (fusion RRF).\n")
+    doc.append("# Évaluation Comparative : BM25 vs BGE-M3 Dense vs Hybride RRF")
+    doc.append("\nSystème RAG Pharmeazor | Sémantique : BAAI/bge-m3 (Qdrant) | Lexical : BM25\n")
+    doc.append("Ce benchmark compare la **recherche lexicale BM25**, la **recherche sémantique dense BGE-M3**, et la **recherche hybride RRF**.\n")
 
     doc.append("## Synthèse Globale des Scénarios\n")
-    doc.append("| Scénario | Intitulé | Jaccard (Mots-clés vs Sémantique) | Gagnant Clinique |")
+    doc.append("| Scénario | Intitulé | Jaccard (BM25 vs Sémantique) | Gagnant Clinique |")
     doc.append("| :--- | :--- | :---: | :--- |")
 
     for r in results:
@@ -474,7 +370,7 @@ def generate_markdown_report(results: List[QueryComparisonResult]) -> str:
         sc_id = sc.id if sc else "Custom"
         title = sc.title if sc else r.query[:35]
         j_val = f"{r.metrics.jaccard_keyword_semantic * 100:.1f}%"
-        winner = "Sémantique" if sc and sc.key_differentiator == "semantic_win" else ("Mots-clés" if sc and sc.key_differentiator == "keyword_win" else "Hybride")
+        winner = "Sémantique" if sc and sc.key_differentiator == "semantic_win" else ("BM25" if sc and sc.key_differentiator == "keyword_win" else "Hybride")
         doc.append(f"| **{sc_id}** | {title} | `{j_val}` | **{winner}** |")
 
     doc.append("\n---\n")
@@ -488,82 +384,53 @@ def generate_markdown_report(results: List[QueryComparisonResult]) -> str:
 
         doc.append("### Résultats Détaillés par Approche\n")
 
-        # Top 1 de chaque méthode
         top_kw = r.keyword_results[0] if r.keyword_results else None
         top_sem = r.semantic_results[0] if r.semantic_results else None
         top_hyb = r.hybrid_results[0] if r.hybrid_results else None
 
-        doc.append("| Critère | 1. Mots-Clés (Lexicale) | 2. Sémantique (Dense) | 3. Hybride (RRF) |")
+        doc.append("| Critère | 1. BM25 (Lexicale) | 2. BGE-M3 Dense (Sémantique) | 3. Hybride (RRF) |")
         doc.append("| :--- | :--- | :--- | :--- |")
         doc.append(f"| **Top Match ID** | `{top_kw.chunk_id if top_kw else 'N/A'}` | `{top_sem.chunk_id if top_sem else 'N/A'}` | `{top_hyb.chunk_id if top_hyb else 'N/A'}` |")
         doc.append(f"| **Section Médicale** | {top_kw.section_category if top_kw else 'N/A'} | {top_sem.section_category if top_sem else 'N/A'} | {top_hyb.section_category if top_hyb else 'N/A'} |")
-        doc.append(f"| **Score Retenu** | `{top_kw.score:.4f}` if top_kw else '-' | `{top_sem.score:.4f}` if top_sem else '-' | `{top_hyb.score:.4f}` if top_hyb else '-' |")
+        kw_score = f"`{top_kw.score:.4f}`" if top_kw else "-"
+        sem_score = f"`{top_sem.score:.4f}`" if top_sem else "-"
+        hyb_score = f"`{top_hyb.score:.4f}`" if top_hyb else "-"
+        doc.append(f"| **Score Retenu** | {kw_score} | {sem_score} | {hyb_score} |")
         doc.append(f"| **Extrait** | _{top_kw.snippet(80) if top_kw else 'N/A'}_ | _{top_sem.snippet(80) if top_sem else 'N/A'}_ | _{top_hyb.snippet(80) if top_hyb else 'N/A'}_ |\n")
-
-        doc.append("### Analyse Comparative\n")
-        if r.metrics.jaccard_keyword_semantic < 0.4:
-            doc.append("- **Mots-clés :** Souffre du *vocabulary mismatch* car les mots exacts de la question ne figurent pas dans la monographie officielle.")
-            doc.append("- **Sémantique :** Aligne parfaitement le sens clinique (ex. 'maux de tête' $\\rightarrow$ 'céphalées').")
-            doc.append("- **Hybride :** Combine la sécurité des correspondances lexicales avec la flexibilité sémantique.\n")
-        else:
-            doc.append("- **Convergence :** Les deux méthodes confirment le même chunk prioritaire, l'hybride maximisant la confiance du classement.\n")
 
         doc.append("---\n")
 
     return "\n".join(doc)
 
 
-# ---------------------------------------------------------------------------
-# CLI Command Line Interface
-# ---------------------------------------------------------------------------
-
 def _run_cli() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     parser = argparse.ArgumentParser(
-        description="Pharmeazor RAG - Comparaison Mots-Clés vs Recherche Sémantique vs Hybride"
+        description="Pharmeazor RAG - Comparaison BM25 vs BGE-M3 Dense vs Hybride RRF"
     )
-    parser.add_argument(
-        "query",
-        nargs="?",
-        default=None,
-        help="Question ou requête clinique personnalisée à comparer",
-    )
-    parser.add_argument(
-        "--benchmark",
-        action="store_true",
-        help="Exécute la suite complète des 5 scénarios canoniques",
-    )
-    parser.add_argument(
-        "--limit",
-        type=int,
-        default=3,
-        help="Nombre de résultats à afficher par méthode (défaut: 3)",
-    )
-    parser.add_argument(
-        "--dci",
-        type=str,
-        default=None,
-        help="Filtrer par DCI spécifique (ex. PARACÉTAMOL)",
-    )
-    parser.add_argument(
-        "--category",
-        type=str,
-        default=None,
-        help="Filtrer par catégorie de section (posology, contraindications, warnings, etc.)",
-    )
-    parser.add_argument(
-        "--export-md",
-        type=str,
-        default=None,
-        help="Chemin de fichier pour exporter le rapport Markdown",
-    )
+    parser.add_argument("query", nargs="?", default=None, help="Question ou requête clinique à comparer")
+    parser.add_argument("--benchmark", action="store_true", help="Exécute les 5 scénarios canoniques")
+    parser.add_argument("--limit", type=int, default=3, help="Nombre de résultats par méthode")
+    parser.add_argument("--dci", type=str, default=None, help="Filtrer par DCI")
+    parser.add_argument("--category", type=str, default=None, help="Filtrer par catégorie de section")
+    parser.add_argument("--bm25-k1", type=float, default=1.5, help="Paramètre BM25 k1")
+    parser.add_argument("--bm25-b", type=float, default=0.75, help="Paramètre BM25 b")
+    parser.add_argument("--dense-weight", type=float, default=1.0, help="Poids RRF BGE-M3 Dense")
+    parser.add_argument("--bm25-weight", type=float, default=1.0, help="Poids RRF BM25")
+    parser.add_argument("--rrf-k", type=int, default=60, help="Constante RRF k")
+    parser.add_argument("--export-md", type=str, default=None, help="Chemin du rapport Markdown")
 
     args = parser.parse_args()
-    comparator = SearchComparator()
+    comparator = SearchComparator(
+        bm25_config=BM25Config(k1=args.bm25_k1, b=args.bm25_b),
+        rrf_k=args.rrf_k,
+        dense_weight=args.dense_weight,
+        bm25_weight=args.bm25_weight,
+    )
 
     if args.benchmark:
         print("=" * 80)
-        print("LANCEMENT DU BENCHMARK COMPARATIF : MOTS-CLÉS VS SÉMANTIQUE VS HYBRIDE")
+        print("LANCEMENT DU BENCHMARK COMPARATIF : BM25 VS BGE-M3 DENSE VS HYBRIDE RRF")
         print("=" * 80)
         benchmark_results = comparator.run_benchmark_suite(limit=args.limit)
 
@@ -595,7 +462,6 @@ def _run_cli() -> None:
             print(f"\n[OK] Rapport Markdown exporté avec succès dans : {out_path.resolve()}")
 
     else:
-        # Aucun argument : exécute une démonstration sur la question canonique N1-01
         print("Aucune requête fournie. Exécution de la démonstration sur la question canonique N1-01...\n")
         demo_query = (
             "Chez un adulte de 60 kg, quelle est la dose journalière maximale de DOLIPRANE 1000 mg "

@@ -46,7 +46,7 @@ class EmbeddingConfig:
     batch_size: int = 12                # Batch size for encoding
     max_length: int = 8192              # Max input sequence length (BGE-M3 max: 8192)
     return_dense: bool = True           # Generate 1024-d dense vectors
-    return_sparse: bool = True          # Generate token lexical weights (sparse vectors)
+    return_sparse: bool = False         # Disabled by default; BM25 handles lexical matching
     return_colbert_vecs: bool = False   # Generate multi-vector ColBERT tokens (optional)
     dense_dim: int = 1024               # BGE-M3 dense embedding dimension
     dense_vector_name: str = "dense"    # Name of the dense vector in Qdrant
@@ -209,15 +209,20 @@ class BGEM3Embedder:
         sparse_vecs = [self._compute_pseudo_sparse(t) for t in text_list] if get_sparse else None
         return EmbeddingOutput(dense=dense_vecs, sparse=sparse_vecs)
 
-    def encode_query(self, query: str) -> Tuple[List[float], Dict[int, float]]:
+    def encode_query(
+        self,
+        query: str,
+        return_sparse: Optional[bool] = None,
+    ) -> Tuple[List[float], Dict[int, float]]:
         """
-        Encodes a single user search query into dense and sparse representations.
+        Encodes a single user search query into dense (and optional sparse) representations.
         Note: BGE-M3 does NOT require task instructions for queries.
         """
+        use_sparse = self.config.return_sparse if return_sparse is None else return_sparse
         output = self.encode(
             [query],
             return_dense=True,
-            return_sparse=True,
+            return_sparse=use_sparse,
         )
         dense_vector = output.dense[0] if output.dense else []
         sparse_vector = output.sparse[0] if (output.sparse and len(output.sparse) > 0) else {}

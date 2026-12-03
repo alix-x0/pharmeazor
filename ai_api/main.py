@@ -1,11 +1,11 @@
 from pathlib import Path
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from openai import OpenAI, OpenAIError
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parent
@@ -113,10 +113,23 @@ class AskRequest(BaseModel):
 class RAGSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1000, description="Clinical query or medication search")
     top_k: int = Field(default=5, ge=1, le=50, description="Number of results to retrieve")
-    dense_weight: float = Field(default=1.0, ge=0.0, le=2.0)
-    sparse_weight: float = Field(default=0.3, ge=0.0, le=2.0)
+    mode: Literal["hybrid", "semantic", "bm25"] = Field(
+        default="hybrid",
+        description="Retrieval mode: 'hybrid' (BGE-M3 Dense + BM25 via RRF), 'semantic' (BGE-M3 Dense), or 'bm25' (lexical)",
+    )
+    dense_weight: float = Field(default=1.0, ge=0.0, le=2.0, description="RRF weight for BGE-M3 dense retrieval")
+    bm25_weight: float = Field(
+        default=1.0,
+        ge=0.0,
+        le=2.0,
+        validation_alias=AliasChoices("bm25_weight", "sparse_weight"),
+        description="RRF weight for BM25 lexical retrieval",
+    )
+    rrf_k: int = Field(default=60, ge=1, le=1000, description="RRF smoothing constant k")
     dci_filter: Optional[str] = Field(default=None, description="Filter by active ingredient (DCI)")
     section_category: Optional[str] = Field(default=None, description="Filter by clinical section")
+    source_filter: Optional[str] = Field(default=None, description="Filter by source (anpp, bdpm, dailymed, pharmnet)")
+    brand_filter: Optional[str] = Field(default=None, description="Filter by commercial brand name")
 
 
 # =====================================================================
@@ -136,6 +149,8 @@ def health() -> dict[str, object]:
         "groq_key_configured": bool(settings.GROQ_API_KEY),
         "architecture": {
             "rag_available": True,
+            "hybrid_strategy": "BGE-M3 Dense + BM25 (RRF)",
+            "retrieval_modes": ["hybrid", "semantic", "bm25"],
             "knowledge_graph_ontology_available": True,
         },
     }
@@ -203,19 +218,26 @@ def ask_page() -> HTMLResponse:
 @app.post("/rag/search")
 def rag_search(request: RAGSearchRequest) -> Dict[str, Any]:
     """
-    Performs hybrid semantic and lexical search across pharmaceutical chunks
-    using BGE-M3 and Qdrant.
+    Performs retrieval across pharmaceutical chunks using BGE-M3 Dense (semantic),
+    BM25 (lexical), or RRF hybrid fusion.
     """
     try:
-        from ai_api.Retrieval.retriever import search_drugs
+        from ai_api.Retrieval.vector_search.retriever import search_drugs
         results = search_drugs(
             query=request.query,
             limit=request.top_k,
             dci=request.dci_filter,
             category=request.section_category,
+            source=request.source_filter,
+            brand=request.brand_filter,
+            mode=request.mode,
+            dense_weight=request.dense_weight,
+            bm25_weight=request.bm25_weight,
+            rrf_k=request.rrf_k,
         )
         return {
             "query": request.query,
+            "mode": request.mode,
             "total_retrieved": len(results),
             "results": [r.to_dict() for r in results],
         }
@@ -234,7 +256,7 @@ def get_ontology() -> Dict[str, Any]:
     Returns the defined pharmaceutical ontology entity types and relation types.
     """
     try:
-        from ai_api.Augmentation.knowledge_graph.ontology import EntityType, RelationType
+        from ai_api.Retrieval.graph_search.ontology import EntityType, RelationType
         return {
             "entity_types": [e.value for e in EntityType],
             "relation_types": [r.value for r in RelationType],

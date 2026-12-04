@@ -2,7 +2,7 @@
 Pharmeazor Drug Corpus Loader & RAG Data Layer
 ==============================================
 Provides structured access, parsing, filtering, and chunking for the
-curated Algerian ANPP pharmaceutical monographs dataset (40 DCI classes, 989 documents).
+curated pharmaceutical monographs dataset (40 DCI classes, 989 curated monographs + 2,370 Pharm'Net product sheets = 3,359 JSON documents).
 
 Usage:
     from data.loader import DrugCorpusLoader

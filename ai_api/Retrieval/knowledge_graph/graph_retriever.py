@@ -14,14 +14,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Union
 
-from ai_api.Augmentation.knowledge_graph.graph_builder import (
+from ai_api.Retrieval.knowledge_graph.graph_builder import (
     DEFAULT_GRAPH_PATH,
     GraphBuilder,
     build_knowledge_graph,
     load_knowledge_graph,
 )
-from ai_api.Augmentation.knowledge_graph.entity_extractor import normalize_string
-from ai_api.Augmentation.knowledge_graph.ontology import EntityType, KGEntity, RelationType
+from ai_api.Retrieval.knowledge_graph.entity_extractor import normalize_string
+from ai_api.Retrieval.knowledge_graph.ontology import EntityType, KGEntity, RelationType
 
 
 def _clean_string_list(value: Any) -> List[str]:
@@ -60,6 +60,13 @@ class GraphFact:
     source_docs: List[str] = field(default_factory=list)
     source_urls: List[str] = field(default_factory=list)
     source_chunk_ids: List[str] = field(default_factory=list)
+    severity: Optional[str] = None
+    source_authority: Optional[int] = None
+    collection_date: Optional[str] = None
+    evidence_texts: List[str] = field(default_factory=list)
+    source_authorities: List[int] = field(default_factory=list)
+    severities: List[str] = field(default_factory=list)
+    collection_dates: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -75,11 +82,20 @@ class GraphFact:
             "source_docs": list(self.source_docs),
             "source_urls": list(self.source_urls),
             "source_chunk_ids": list(self.source_chunk_ids),
+            "severity": self.severity,
+            "source_authority": self.source_authority,
+            "collection_date": self.collection_date,
+            "evidence_texts": list(self.evidence_texts),
+            "source_authorities": list(self.source_authorities),
+            "severities": list(self.severities),
+            "collection_dates": list(self.collection_dates),
         }
 
     def to_context_line(self) -> str:
         """Format this fact as concise context while retaining its citations."""
         line = f"- ({self.subject}) --[{self.relation_type}]--> ({self.object})"
+        if self.severity:
+            line += f" [Gravité: {self.severity}]"
         if self.description:
             line += f": {self.description}"
 
@@ -88,6 +104,10 @@ class GraphFact:
             provenance.extend(f"chunk:{chunk_id}" for chunk_id in self.source_chunk_ids)
         if provenance:
             line += f" [Sources: {', '.join(provenance[:5])}]"
+        if self.source_authority is not None:
+            line += f" [Autorité: P{self.source_authority}]"
+        if self.collection_date:
+            line += f" [Collecté: {self.collection_date}]"
         if self.source_urls:
             line += f" [Source URLs: {', '.join(self.source_urls[:3])}]"
         return line
@@ -205,7 +225,16 @@ class GraphRetriever:
             "daily", "intervalle", "prise", "prises", "combien", "dosage", "dosages",
         }
         if tokens & dose_terms:
-            selected.add(RelationType.HAS_MAX_DOSE)
+            selected.update({RelationType.HAS_MAX_DOSE, RelationType.HAS_POSOLOGY})
+
+        if any(term in normalized for term in ("equivalent", "generique", "rupture", "remplacer", "alternative")):
+            selected.add(RelationType.IS_EQUIVALENT_TO)
+
+        if any(term in normalized for term in ("atc", "code_atc")):
+            selected.add(RelationType.HAS_ATC_CODE)
+
+        if any(term in normalized for term in ("classe_therapeutique", "quelle_classe", "famille")):
+            selected.add(RelationType.BELONGS_TO_CLASS)
 
         if any(term in normalized for term in ("interaction", "interagit", "associer", "association")):
             selected.add(RelationType.INTERACTS_WITH)
@@ -332,6 +361,21 @@ class GraphRetriever:
             if isinstance(relation_type, RelationType):
                 relation_type = relation_type.value
 
+            raw_auth = edge.get("source_authority")
+            source_authority = int(raw_auth) if raw_auth is not None else None
+            raw_sev = edge.get("severity") or metadata.get("severity")
+            severity = raw_sev.value if hasattr(raw_sev, "value") else (str(raw_sev) if raw_sev else None)
+            collection_date = edge.get("collection_date") or metadata.get("collection_date")
+            evidence_texts = _clean_string_list(
+                edge.get("evidence_texts") or metadata.get("evidence_texts") or metadata.get("evidence_text")
+            )
+            source_authorities = [
+                int(a) for a in (edge.get("source_authorities") or ([source_authority] if source_authority is not None else []))
+                if a is not None
+            ]
+            severities = _clean_string_list(edge.get("severities") or ([severity] if severity else []))
+            collection_dates = _clean_string_list(edge.get("collection_dates") or ([collection_date] if collection_date else []))
+
             facts.append(
                 GraphFact(
                     subject_id=str(subject_id),
@@ -346,6 +390,13 @@ class GraphRetriever:
                     source_docs=source_docs,
                     source_urls=source_urls,
                     source_chunk_ids=source_chunks,
+                    severity=severity,
+                    source_authority=source_authority,
+                    collection_date=str(collection_date) if collection_date else None,
+                    evidence_texts=evidence_texts,
+                    source_authorities=source_authorities,
+                    severities=severities,
+                    collection_dates=collection_dates,
                 )
             )
 

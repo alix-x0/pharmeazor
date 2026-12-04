@@ -55,7 +55,7 @@ from ai_api.Retrieval.Keyword_Search.bm25_retrieval import BM25Config, BM25Retri
 from ai_api.Retrieval.Semantic_Search.dense_retrieval import DenseRetriever
 
 # Knowledge Graph & Ontology Exports
-from ai_api.Augmentation.knowledge_graph.ontology import (
+from ai_api.Retrieval.knowledge_graph.ontology import (
     EntityType,
     KGEntity,
     KGRelation,

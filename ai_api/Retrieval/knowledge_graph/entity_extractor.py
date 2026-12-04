@@ -23,7 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.ontology import EntityType, KGEntity, SourceAuthority
+from ai_api.Retrieval.knowledge_graph.ontology import EntityType, KGEntity, SourceAuthority
 
 
 # Canonical DCI names for the 40 curated dossier folders when doc["dci"] is empty (e.g., BDPM / DailyMed)
@@ -116,6 +116,66 @@ def make_entity_id(entity_type: EntityType, name: str) -> str:
     return f"{prefix}_{norm_name[:60]}"
 
 
+# CDC §4: Therapeutic class mapping by curated dossier prefix (01..12, 13..26, 27..40)
+def _infer_therapeutic_class_from_dossier(dossier: str) -> str:
+    m = re.match(r"^(\d+)_", (dossier or "").strip())
+    if not m:
+        return ""
+    idx = int(m.group(1))
+    if 1 <= idx <= 12:
+        return "Antalgiques et anti-inflammatoires"
+    if 13 <= idx <= 26:
+        return "Antibiotiques courants"
+    if 27 <= idx <= 40:
+        return "Antihypertenseurs"
+    return ""
+
+
+# CDC §1: ATC code fallback map by normalized DCI token
+_DCI_ATC_MAP: Dict[str, str] = {
+    "paracetamol": "N02BE01",
+    "ibuprofene": "M01AE01",
+    "diclofenac": "M01AB05",
+    "ketoprofene": "M01AE03",
+    "naproxene": "M01AE02",
+    "acide_acetylsalicylique": "N02BA01",
+    "meloxicam": "M01AC06",
+    "piroxicam": "M01AC01",
+    "celecoxib": "M01AH01",
+    "tramadol": "N02AX02",
+    "paracetamol_codeine": "N02AJ06",
+    "nefopam": "N02BG06",
+    "amoxicilline": "J01CA04",
+    "amoxicilline_acide_clavulanique": "J01CR02",
+    "cefixime": "J01DD08",
+    "cefuroxime": "J01DC02",
+    "ceftriaxone": "J01DD04",
+    "azithromycine": "J01FA10",
+    "clarithromycine": "J01FA09",
+    "ciprofloxacine": "J01MA02",
+    "levofloxacine": "J01MA12",
+    "doxycycline": "J01AA02",
+    "sulfamethoxazole_trimethoprime": "J01EE01",
+    "metronidazole": "J01XD01",
+    "gentamicine": "J01GB03",
+    "clindamycine": "J01FF01",
+    "amlodipine": "C08CA01",
+    "nifedipine": "C08CA05",
+    "perindopril": "C09AA04",
+    "ramipril": "C09AA05",
+    "enalapril": "C09AA02",
+    "losartan": "C09CA01",
+    "valsartan": "C09CA03",
+    "bisoprolol": "C07AB07",
+    "atenolol": "C07AB03",
+    "nebivolol": "C07AB12",
+    "hydrochlorothiazide": "C03AA03",
+    "indapamide": "C03BA11",
+    "spironolactone": "C03DA01",
+    "methyldopa": "C02AB01",
+}
+
+
 class EntityExtractor:
     """
     Extracts and normalizes pharmaceutical entities from structured documents
@@ -204,7 +264,11 @@ class EntityExtractor:
         seen_ids: Set[str] = set()
 
         # CDC §5 — date of collection must be tracked on every entity
-        collection_date: Optional[str] = doc.get("collection_date") or doc.get("date_collecte")
+        collection_date: Optional[str] = (
+            doc.get("collection_date")
+            or doc.get("date_collecte")
+            or doc.get("updated_at")
+        )
 
         # 1. Commercial Brand (DRUG)
         brand = (doc.get("brand") or doc.get("title") or "").strip()
@@ -290,6 +354,8 @@ class EntityExtractor:
 
         # 5. ATC Class (CDC §1 vocabulary table: "Code ATC")
         atc_code = (doc.get("atc_code") or doc.get("code_atc") or "").strip().upper()
+        if not atc_code and dci:
+            atc_code = _DCI_ATC_MAP.get(normalize_string(dci), "")
         if atc_code:
             atc_id = make_entity_id(EntityType.ATC_CLASS, atc_code)
             if atc_id not in seen_ids:
@@ -309,7 +375,7 @@ class EntityExtractor:
         therapeutic_class = (
             doc.get("therapeutic_class")
             or doc.get("classe_therapeutique")
-            or ""
+            or _infer_therapeutic_class_from_dossier(doc.get("dossier") or "")
         ).strip()
         if therapeutic_class:
             tc_id = make_entity_id(EntityType.THERAPEUTIC_CLASS, therapeutic_class)

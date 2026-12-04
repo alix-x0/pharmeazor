@@ -73,12 +73,17 @@ EMPTY_SECTION_MARKERS = {
     "sans objet (voir rubrique 4.3)",
 }
 
-# Source priority lookup table
+# Source priority lookup table (aligned with knowledge_graph.ontology.SourceAuthority / CDC §3)
 SOURCE_PRIORITIES: Dict[str, int] = {
-    "anpp": 1,        # Official Algerian National Agency
-    "pharmnet": 2,    # Algerian commercial market data
-    "bdpm": 3,        # French official reference
-    "dailymed": 3,    # US FDA SPL reference
+    "anpp": 1,          # Official Algerian National Agency (SourceAuthority.ANPP_RCP)
+    "nomenclature": 2,  # Official Algerian Ministry Nomenclature (SourceAuthority.NOMENCLATURE_OFFICIELLE)
+    "bdpm": 3,          # French official reference (SourceAuthority.INSTITUTIONNEL_ETRANGER)
+    "dailymed": 3,      # US FDA SPL reference (SourceAuthority.INSTITUTIONNEL_ETRANGER)
+    "ema": 3,           # European Medicines Agency (SourceAuthority.INSTITUTIONNEL_ETRANGER)
+    "ansm": 3,          # French ANSM Thesaurus (SourceAuthority.INSTITUTIONNEL_ETRANGER)
+    "pharmnet": 4,      # Algerian professional site (SourceAuthority.PROFESSIONNEL_ALGERIEN)
+    "medalgerie": 4,    # Algerian professional site (SourceAuthority.PROFESSIONNEL_ALGERIEN)
+    "dzair-pharma": 4,  # Algerian professional site (SourceAuthority.PROFESSIONNEL_ALGERIEN)
 }
 
 # Standardized section category mappings
@@ -548,7 +553,8 @@ class DrugChunker:
         Chunks an individual document according to its source, type, and sections.
         """
         source = (doc.get("source") or "unknown").lower()
-        source_priority = int(doc.get("source_priority") or SOURCE_PRIORITIES.get(source, 3))
+        source_priority = int(SOURCE_PRIORITIES.get(source) or doc.get("source_priority") or 4)
+        collection_date = doc.get("collection_date") or doc.get("date_collecte") or doc.get("updated_at") or ""
         drug_id = doc.get("drug_id")
         brand = (doc.get("brand") or doc.get("title") or "").strip()
         dci = (doc.get("dci") or "").strip()
@@ -635,6 +641,7 @@ class DrugChunker:
                         "dosage": dosage,
                         "source": source,
                         "source_priority": source_priority,
+                        "collection_date": collection_date,
                         "doc_type": doc_type,
                         "url": url,
                         "language": language,
@@ -704,6 +711,7 @@ class DrugChunker:
                             "dosage": dosage,
                             "source": source,
                             "source_priority": source_priority,
+                            "collection_date": collection_date,
                             "doc_type": doc_type,
                             "url": url,
                             "language": language,

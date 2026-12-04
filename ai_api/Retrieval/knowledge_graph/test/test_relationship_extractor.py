@@ -15,12 +15,12 @@ import unittest
 from pathlib import Path
 
 # Ensure project root is in sys.path
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.ontology import EntityType, RelationType
-from ai_api.Augmentation.knowledge_graph.relationship_extractor import (
+from ai_api.Retrieval.knowledge_graph.ontology import EntityType, RelationType
+from ai_api.Retrieval.knowledge_graph.relationship_extractor import (
     DEFAULT_DATA_DIR,
     RelationshipExtractor,
 )

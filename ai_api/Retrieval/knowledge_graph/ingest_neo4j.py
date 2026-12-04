@@ -20,8 +20,8 @@ if str(PROJECT_ROOT) not in sys.path:
 # Read ai_api/.env for this CLI while preserving explicitly exported variables.
 load_dotenv(API_DIR / ".env", override=False)
 
-from ai_api.Augmentation.knowledge_graph.graph_storage import GraphStorage, Neo4jConfig
-from ai_api.Augmentation.knowledge_graph.relationship_extractor import (
+from ai_api.Retrieval.knowledge_graph.graph_storage import GraphStorage, Neo4jConfig
+from ai_api.Retrieval.knowledge_graph.relationship_extractor import (
     DEFAULT_DATA_DIR,
     RelationshipExtractor,
 )
@@ -122,6 +122,21 @@ def ingest_corpus(
             counts["relationships_skipped"] += summary["relationships_skipped"]
             if max_docs is not None and counts["documents_processed"] >= max_docs:
                 break
+
+        # Link equivalent DRUG nodes sharing the same ACTIVE_INGREDIENT (CDC §3 Inclus)
+        if counts["documents_processed"] > 0:
+            equiv_cypher = """
+            MATCH (d1:DRUG)-[:CONTAINS_ACTIVE_INGREDIENT]->(dci:ACTIVE_INGREDIENT)<-[:CONTAINS_ACTIVE_INGREDIENT]-(d2:DRUG)
+            WHERE d1.id < d2.id
+            MERGE (d1)-[r:IS_EQUIVALENT_TO]->(d2)
+            ON CREATE SET r.description = d1.name + ' et ' + d2.name + ' partagent la même DCI (' + dci.name + ')',
+                          r.confidence = 0.9,
+                          r.inferred_by = 'shared_dci'
+            RETURN count(r) AS linked
+            """
+            with storage.get_session() as session:
+                rec = session.run(equiv_cypher).single()
+                counts["equivalents_linked"] = rec["linked"] if rec else 0
 
         counts["database"] = storage.get_graph_statistics()
         return counts

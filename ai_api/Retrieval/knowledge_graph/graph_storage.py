@@ -5,9 +5,9 @@ Provides a robust, transaction-safe persistence layer for storing, querying,
 and managing pharmaceutical Knowledge Graph entities and relationships in Neo4j.
 
 Reuses official ontology models from:
-- ai_api.Augmentation.knowledge_graph.ontology (KGEntity, KGRelation, EntityType, RelationType)
-- ai_api.Augmentation.knowledge_graph.relationship_extractor (ExtractionResult)
-- ai_api.Augmentation.knowledge_graph.provenance (ProvenanceRecord)
+- ai_api.Retrieval.knowledge_graph.ontology (KGEntity, KGRelation, EntityType, RelationType)
+- ai_api.Retrieval.knowledge_graph.relationship_extractor (ExtractionResult)
+- ai_api.Retrieval.knowledge_graph.provenance (ProvenanceRecord)
 
 Strict Medical Safety & Data Integrity:
 - Preserves verbatim clinical evidence and provenance without modification.
@@ -30,7 +30,7 @@ import sys
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.ontology import (
+from ai_api.Retrieval.knowledge_graph.ontology import (
     EntityType,
     InteractionSeverity,
     KGEntity,

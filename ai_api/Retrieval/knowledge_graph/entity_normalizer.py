@@ -39,11 +39,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.entity_extractor import (
+from ai_api.Retrieval.knowledge_graph.entity_extractor import (
     make_entity_id,
     normalize_string,
 )
-from ai_api.Augmentation.knowledge_graph.ontology import EntityType, KGEntity
+from ai_api.Retrieval.knowledge_graph.ontology import EntityType, KGEntity
 
 # ==============================================================================
 # CANONICAL THESAURUS & SYNONYM DICTIONARIES

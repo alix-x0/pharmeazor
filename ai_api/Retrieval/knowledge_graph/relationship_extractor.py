@@ -39,16 +39,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.entity_extractor import (
+from ai_api.Retrieval.knowledge_graph.entity_extractor import (
     EntityExtractor,
     make_entity_id,
     normalize_string,
 )
-from ai_api.Augmentation.knowledge_graph.entity_normalizer import (
+from ai_api.Retrieval.knowledge_graph.entity_normalizer import (
     EntityNormalizer,
     default_normalizer,
 )
-from ai_api.Augmentation.knowledge_graph.ontology import (
+from ai_api.Retrieval.knowledge_graph.ontology import (
     EntityType,
     InteractionSeverity,
     KGEntity,
@@ -56,7 +56,7 @@ from ai_api.Augmentation.knowledge_graph.ontology import (
     RelationType,
     SourceAuthority,
 )
-from ai_api.Augmentation.knowledge_graph.provenance import (
+from ai_api.Retrieval.knowledge_graph.provenance import (
     ProvenanceRecord,
     validate_relation_grounding,
 )
@@ -196,22 +196,29 @@ class RelationshipExtractor:
                 source_authority = SourceAuthority[raw_authority]
             except KeyError:
                 pass
-        # Default: ANPP_RCP when doc_type is "rcp" or "notice_anpp"
+        # Resolve from doc["source"] first (actual corpus field), then doc["doc_type"]
         if source_authority is None:
-            doc_type = (doc.get("doc_type") or "").lower()
-            if "anpp" in doc_type or doc_type in ("rcp", "notice_officielle"):
+            src = (doc.get("source") or "").strip().lower()
+            doc_type = (doc.get("doc_type") or "").strip().lower()
+            if src == "anpp" or "anpp" in doc_type or doc_type == "notice_officielle":
                 source_authority = SourceAuthority.ANPP_RCP
-            elif "nomenclature" in doc_type:
+            elif "nomenclature" in src or "nomenclature" in doc_type:
                 source_authority = SourceAuthority.NOMENCLATURE_OFFICIELLE
-            elif doc_type in ("ansm", "dailymed", "ema"):
+            elif src in ("bdpm", "ansm", "dailymed", "ema") or doc_type in ("ansm", "dailymed", "ema"):
                 source_authority = SourceAuthority.INSTITUTIONNEL_ETRANGER
-            elif doc_type in ("pharmnet", "medalg", "dzair"):
+            elif src in ("pharmnet", "medalg", "medalgerie", "dzair", "dzair-pharma") or doc_type in ("pharmnet", "medalg", "dzair"):
                 source_authority = SourceAuthority.PROFESSIONNEL_ALGERIEN
+            elif doc_type == "rcp":
+                source_authority = SourceAuthority.ANPP_RCP
             else:
-                source_authority = SourceAuthority.ANPP_RCP  # safe default
+                source_authority = SourceAuthority.PROFESSIONNEL_ALGERIEN
 
         # --- CDC §5: collection date ---
-        collection_date: Optional[str] = doc.get("collection_date") or doc.get("date_collecte")
+        collection_date: Optional[str] = (
+            doc.get("collection_date")
+            or doc.get("date_collecte")
+            or doc.get("updated_at")
+        )
 
         # 1. Structural Entities & Direct Grounded Relationships
         base_entities = self.entity_extractor.extract_entities_from_document(doc)
@@ -324,7 +331,7 @@ class RelationshipExtractor:
         for equiv_name in doc.get("equivalents", []):
             if not equiv_name:
                 continue
-            from ai_api.Augmentation.knowledge_graph.entity_extractor import make_entity_id as _meid
+            from ai_api.Retrieval.knowledge_graph.entity_extractor import make_entity_id as _meid
             equiv_id = _meid(EntityType.DRUG, equiv_name.strip())
             if drug_entity and equiv_id != drug_entity.id:
                 _add_rel(KGRelation(

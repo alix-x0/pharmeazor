@@ -23,18 +23,18 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.graph_builder import (
+from ai_api.Retrieval.knowledge_graph.graph_builder import (
     GraphBuilder,
     build_knowledge_graph,
     load_knowledge_graph,
 )
-from ai_api.Augmentation.knowledge_graph.ontology import (
+from ai_api.Retrieval.knowledge_graph.ontology import (
     EntityType,
     KGEntity,
     KGRelation,
     RelationType,
 )
-from ai_api.Augmentation.knowledge_graph.relationship_extractor import DEFAULT_DATA_DIR
+from ai_api.Retrieval.knowledge_graph.relationship_extractor import DEFAULT_DATA_DIR
 
 
 class TestGraphBuilderUnit(unittest.TestCase):

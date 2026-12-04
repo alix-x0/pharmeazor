@@ -49,7 +49,7 @@ def get_graph_storage() -> Any:
     if _graph_storage is None:
         with _graph_storage_lock:
             if _graph_storage is None:
-                from ai_api.Augmentation.knowledge_graph.graph_storage import (
+                from ai_api.Retrieval.knowledge_graph.graph_storage import (
                     GraphStorage,
                     Neo4jConfig,
                 )
@@ -292,7 +292,7 @@ def get_ontology() -> Dict[str, Any]:
     Returns the defined pharmaceutical ontology entity types and relation types.
     """
     try:
-        from ai_api.Augmentation.knowledge_graph.ontology import EntityType, RelationType
+        from ai_api.Retrieval.knowledge_graph.ontology import EntityType, RelationType
         return {
             "entity_types": [e.value for e in EntityType],
             "relation_types": [r.value for r in RelationType],
@@ -344,7 +344,7 @@ def graph_entity_neighbors(
     direction: str = Query(default="both"),
 ) -> Dict[str, Any]:
     """Return directly connected entities, relations, and provenance."""
-    from ai_api.Augmentation.knowledge_graph.ontology import RelationType
+    from ai_api.Retrieval.knowledge_graph.ontology import RelationType
 
     if direction not in {"in", "out", "both"}:
         raise HTTPException(status_code=422, detail="direction must be 'in', 'out', or 'both'.")

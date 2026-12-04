@@ -7,13 +7,11 @@ Unified BGE-M3 Dense + BM25 + RRF Hybrid Retrieval Architecture:
 - Semantic_Search/: BGE-M3 dense retrieval (`DenseRetriever`)
 - Hybrid_Search/: Reciprocal Rank Fusion (`RRFFusion`)
 - vector_search/: Chunking, BGE-M3 embedding, Qdrant store, and pipeline orchestration
-- graph_search/: Clinical Knowledge Graph & ontology
+- knowledge_graph/: Clinical Knowledge Graph & ontology
 """
 
 from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
 from ai_api.Retrieval.Hybrid_Search.rrf_fusion import RRFFusion
-from ai_api.Retrieval.Keyword_Search.bm25_retrieval import BM25Config, BM25Retriever
-from ai_api.Retrieval.Semantic_Search.dense_retrieval import DenseRetriever
 from ai_api.Retrieval.vector_search import (
     BGEM3Embedder,
     ChunkingConfig,
@@ -33,6 +31,8 @@ from ai_api.Retrieval.vector_search import (
     index_pharmaceutical_corpus,
     search_drugs,
 )
+from ai_api.Retrieval.Keyword_Search.bm25_retrieval import BM25Config, BM25Retriever
+from ai_api.Retrieval.Semantic_Search.dense_retrieval import DenseRetriever
 
 __all__ = [
     "BaseRetriever",

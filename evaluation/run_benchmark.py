@@ -1,4 +1,4 @@
-"""Evaluate sparse lexical, dense semantic, and hybrid Qdrant retrieval."""
+"""Evaluate BM25 lexical, BGE-M3 dense semantic, and RRF hybrid retrieval."""
 
 from __future__ import annotations
 
@@ -17,20 +17,20 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Retrieval.chunking import DEFAULT_DATA_DIR, chunk_corpus
-from ai_api.Retrieval.embedding import BGEM3Embedder
-from ai_api.Retrieval.vector_store import QdrantConfig, QdrantVectorStore
+from ai_api.Retrieval.base import BaseRetriever, SearchQuery
+from ai_api.Retrieval.Hybrid_Search.rrf_fusion import RRFFusion
+from ai_api.Retrieval.Keyword_Search.bm25_retrieval import (
+    BM25Config,
+    BM25Retriever,
+    DEFAULT_BM25_INDEX_DIR,
+)
+from ai_api.Retrieval.Semantic_Search.dense_retrieval import DenseRetriever
+from ai_api.Retrieval.vector_search.chunking import DEFAULT_DATA_DIR, chunk_corpus
+from ai_api.Retrieval.vector_search.embedding import BGEM3Embedder
+from ai_api.Retrieval.vector_search.vector_store import QdrantConfig, QdrantVectorStore
 
 try:
-    from qdrant_client.models import (
-        FieldCondition,
-        Filter,
-        Fusion,
-        FusionQuery,
-        MatchValue,
-        Prefetch,
-        SparseVector,
-    )
+    from qdrant_client.models import FieldCondition, Filter, MatchValue
 except ImportError as exc:
     raise SystemExit(
         "qdrant-client is required. Install ai_api/requirements.txt in the active environment."
@@ -38,7 +38,7 @@ except ImportError as exc:
 
 
 BENCHMARK_PATH = PROJECT_ROOT / "evaluation" / "retrieval_benchmark.json"
-MODES = ("sparse_lexical", "semantic", "hybrid")
+MODES = ("bm25", "semantic", "hybrid")
 
 
 @dataclass(frozen=True)
@@ -121,7 +121,7 @@ def check_index(
     if not client.collection_exists(collection_name):
         raise SystemExit(
             f"Qdrant collection '{collection_name}' does not exist. "
-            "Index the corpus first with: python -m ai_api.Retrieval.retriever index"
+            "Index the corpus first with: python -m ai_api.Retrieval.vector_search.retriever index"
         )
 
     corpus_ids: set[str] = set()
@@ -214,100 +214,74 @@ def check_index(
     return indexed_count, warnings
 
 
-def build_query_filter(constraints: dict[str, Any]) -> Filter | None:
-    conditions = [
-        FieldCondition(key=field, match=MatchValue(value=value))
-        for field, value in constraints.items()
-        if value is not None
-    ]
-    return Filter(must=conditions) if conditions else None
-
-
-def run_mode(
-    client: Any,
-    collection_name: str,
-    dense_name: str,
-    sparse_name: str,
-    dense_vector: list[float],
-    sparse_vector: dict[int, float],
-    query_filter: Filter | None,
-    mode: str,
+def build_search_query(
+    query_text: str,
+    constraints: dict[str, Any],
     limit: int,
-) -> tuple[list[SearchResult], float]:
-    sparse_query = SparseVector(
-        indices=list(sparse_vector.keys()),
-        values=list(sparse_vector.values()),
+    apply_filters: bool,
+) -> SearchQuery:
+    if not apply_filters:
+        return SearchQuery(text=query_text, limit=limit)
+    return SearchQuery(
+        text=query_text,
+        limit=limit,
+        filter_dci=constraints.get("dci"),
+        filter_category=constraints.get("section_category"),
+        filter_source=constraints.get("source"),
+        filter_brand=constraints.get("brand"),
     )
 
-    start = time.perf_counter()
-    if mode == "semantic":
-        response = client.query_points(
-            collection_name=collection_name,
-            query=dense_vector,
-            using=dense_name,
-            query_filter=query_filter,
-            limit=limit,
-            with_payload=True,
-        )
-    elif mode == "sparse_lexical":
-        response = client.query_points(
-            collection_name=collection_name,
-            query=sparse_query,
-            using=sparse_name,
-            query_filter=query_filter,
-            limit=limit,
-            with_payload=True,
-        )
-    elif mode == "hybrid":
-        prefetch = [
-            Prefetch(
-                query=dense_vector,
-                using=dense_name,
-                limit=limit * 3,
-                filter=query_filter,
-            ),
-            Prefetch(
-                query=sparse_query,
-                using=sparse_name,
-                limit=limit * 3,
-                filter=query_filter,
-            ),
-        ]
-        response = client.query_points(
-            collection_name=collection_name,
-            prefetch=prefetch,
-            query=FusionQuery(fusion=Fusion.RRF),
-            limit=limit,
-            with_payload=True,
-        )
-    else:
-        raise ValueError(f"Unknown retrieval mode: {mode}")
 
+def build_bm25_retriever(
+    bm25_index_dir: Path | None,
+    k1: float,
+    b: float,
+) -> BM25Retriever:
+    cfg = BM25Config(k1=k1, b=b)
+    if bm25_index_dir and (bm25_index_dir / "chunks.jsonl").exists():
+        loaded = BM25Retriever.load(bm25_index_dir, config=cfg)
+        if math.isclose(loaded.k1, k1) and math.isclose(loaded.b, b):
+            return loaded
+        retriever = BM25Retriever(config=cfg)
+        retriever.index(loaded._chunks)
+        return retriever
+
+    chunks = list(chunk_corpus(DEFAULT_DATA_DIR))
+    retriever = BM25Retriever(config=cfg)
+    retriever.index(chunks)
+    return retriever
+
+
+def run_retriever(
+    retriever: BaseRetriever,
+    query: SearchQuery,
+) -> tuple[list[SearchResult], float]:
+    start = time.perf_counter()
+    hits = retriever.search(query)
     elapsed_ms = (time.perf_counter() - start) * 1000
-    results = []
-    for point in response.points:
-        payload = point.payload or {}
-        results.append(
-            SearchResult(
-                chunk_id=payload.get("chunk_id", str(point.id)),
-                score=float(point.score or 0.0),
-                metadata=payload,
-            )
+    results = [
+        SearchResult(
+            chunk_id=hit.chunk_id,
+            score=float(hit.score),
+            metadata={**hit.metadata, "section_category": hit.section_category},
         )
+        for hit in hits
+    ]
     return results, elapsed_ms
 
 
 def evaluate(
     benchmark: dict[str, Any],
-    store: QdrantVectorStore,
-    embedder: BGEM3Embedder,
+    retrievers: dict[str, BaseRetriever],
+    collection_name: str,
+    embedding_model: str,
+    bm25_config: BM25Config,
+    rrf_k: int,
+    dense_weight: float,
+    bm25_weight: float,
     limit: int,
     apply_filters: bool,
 ) -> dict[str, Any]:
-    client = store.get_client()
-    collection_name = store.config.collection_name
-    dense_name = store.embedding_config.dense_vector_name
-    sparse_name = store.embedding_config.sparse_vector_name
     max_k = max(benchmark["k_values"])
     result_cases = []
     metric_rows: dict[str, list[dict[str, float]]] = {mode: [] for mode in MODES}
@@ -328,14 +302,12 @@ def evaluate(
             )
             continue
 
-        encoded = embedder.encode(
-            [case["query"]],
-            return_dense=True,
-            return_sparse=True,
+        search_query = build_search_query(
+            query_text=case["query"],
+            constraints=case["constraints"],
+            limit=max(limit, max_k),
+            apply_filters=apply_filters,
         )
-        dense_vector = encoded.dense[0]
-        sparse_vector = (encoded.sparse or [{}])[0]
-        query_filter = build_query_filter(case["constraints"]) if apply_filters else None
         case_results: dict[str, Any] = {
             "case_id": case["id"],
             "query_type": case["query_type"],
@@ -344,17 +316,7 @@ def evaluate(
         }
 
         for mode in MODES:
-            results, elapsed_ms = run_mode(
-                client=client,
-                collection_name=collection_name,
-                dense_name=dense_name,
-                sparse_name=sparse_name,
-                dense_vector=dense_vector,
-                sparse_vector=sparse_vector,
-                query_filter=query_filter,
-                mode=mode,
-                limit=max(limit, max_k),
-            )
+            results, elapsed_ms = run_retriever(retrievers[mode], search_query)
             mode_metrics = {
                 f"recall@{k}": recall_at_k(results, grades, k)
                 for k in benchmark["k_values"]
@@ -414,12 +376,17 @@ def evaluate(
         "benchmark_version": benchmark["benchmark_version"],
         "corpus_version": benchmark["corpus_version"],
         "collection": collection_name,
-        "embedding_model": embedder.config.model_name,
+        "embedding_model": embedding_model,
         "retrieval_modes": {
-            "sparse_lexical": "BGE-M3 sparse lexical vectors (not BM25)",
-            "semantic": "BGE-M3 dense vectors with cosine similarity",
-            "hybrid": "BGE-M3 dense + sparse, fused with Qdrant RRF",
+            "bm25": f"BM25 lexical keyword retrieval (k1={bm25_config.k1}, b={bm25_config.b})",
+            "semantic": "BGE-M3 dense vector retrieval with cosine similarity",
+            "hybrid": (
+                f"BGE-M3 Dense (w={dense_weight}) + BM25 (w={bm25_weight}) "
+                f"fused with RRF (k={rrf_k})"
+            ),
         },
+        "bm25_config": {"k1": bm25_config.k1, "b": bm25_config.b},
+        "rrf_config": {"k": rrf_k, "dense_weight": dense_weight, "bm25_weight": bm25_weight},
         "filters_applied": apply_filters,
         "limit": limit,
         "k_values": benchmark["k_values"],
@@ -433,6 +400,12 @@ def evaluate(
 def print_summary(report: dict[str, Any]) -> None:
     print(f"Collection: {report['collection']}")
     print(f"Embedding model: {report['embedding_model']}")
+    print(f"BM25 config: k1={report['bm25_config']['k1']}, b={report['bm25_config']['b']}")
+    print(
+        f"RRF config: k={report['rrf_config']['k']}, "
+        f"dense_weight={report['rrf_config']['dense_weight']}, "
+        f"bm25_weight={report['rrf_config']['bm25_weight']}"
+    )
     print(f"Metadata filters applied to every method: {report['filters_applied']}")
     print(
         f"Positive cases scored: {report['positive_cases_scored']}; "
@@ -476,6 +449,24 @@ def main() -> int:
         dest="case_ids",
         help="Evaluate only this case ID (repeat the option for multiple cases).",
     )
+    parser.add_argument("--bm25-k1", type=float, default=1.5, help="BM25 k1 parameter")
+    parser.add_argument("--bm25-b", type=float, default=0.75, help="BM25 b parameter")
+    parser.add_argument(
+        "--bm25-index",
+        type=Path,
+        default=DEFAULT_BM25_INDEX_DIR,
+        help="Optional persisted BM25 index directory",
+    )
+    parser.add_argument("--dense-weight", type=float, default=1.0, help="RRF weight for BGE-M3 dense")
+    parser.add_argument("--bm25-weight", type=float, default=1.0, help="RRF weight for BM25")
+    parser.add_argument("--rrf-k", type=int, default=60, help="RRF smoothing constant k")
+    parser.add_argument(
+        "--qdrant-path",
+        type=Path,
+        default=PROJECT_ROOT / "ai_api" / "Retrieval" / "vector_search" / "qdrant" / "storage",
+        help="Local Qdrant storage path",
+    )
+    parser.add_argument("--qdrant-url", type=str, default=None, help="Optional Qdrant server URL")
     parser.add_argument(
         "--output",
         type=Path,
@@ -496,9 +487,9 @@ def main() -> int:
             **benchmark,
             "cases": [cases_by_id[case_id] for case_id in args.case_ids],
         }
-    store = QdrantVectorStore(
-        config=QdrantConfig(path=str(PROJECT_ROOT / "qdrant" / "storage"))
-    )
+
+    qcfg = QdrantConfig(url=args.qdrant_url) if args.qdrant_url else QdrantConfig(path=str(args.qdrant_path))
+    store = QdrantVectorStore(config=qcfg)
     indexed_count, warnings = check_index(store, benchmark, args.allow_partial_index)
     print(f"Indexed points: {indexed_count:,}")
     for warning in warnings:
@@ -506,10 +497,29 @@ def main() -> int:
 
     embedder = BGEM3Embedder()
     print(f"Loading embedding model {embedder.config.model_name}...")
+
+    dense_retriever = DenseRetriever(embedder=embedder, vector_store=store)
+    bm25_retriever = build_bm25_retriever(args.bm25_index, k1=args.bm25_k1, b=args.bm25_b)
+    hybrid_retriever = RRFFusion(
+        retrievers=[dense_retriever, bm25_retriever],
+        k=args.rrf_k,
+        weights=[args.dense_weight, args.bm25_weight],
+    )
+    retrievers: dict[str, BaseRetriever] = {
+        "bm25": bm25_retriever,
+        "semantic": dense_retriever,
+        "hybrid": hybrid_retriever,
+    }
+
     report = evaluate(
         benchmark=benchmark,
-        store=store,
-        embedder=embedder,
+        retrievers=retrievers,
+        collection_name=store.config.collection_name,
+        embedding_model=embedder.config.model_name,
+        bm25_config=bm25_retriever.config,
+        rrf_k=args.rrf_k,
+        dense_weight=args.dense_weight,
+        bm25_weight=args.bm25_weight,
         limit=args.limit,
         apply_filters=args.apply_filters,
     )

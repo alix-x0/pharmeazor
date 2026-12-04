@@ -70,3 +70,5 @@ medsafe_api/ml/artifacts/drug_encoder.joblib
 medsafe_api/ml/artifacts/catboost_interaction.cbm
 medsafe_api/app/models/BioMistral-Instruct-MIMIC-7B-DARE.Q4_K_M.gguf
 medsafe_api/app/data/medsafe.db
+ai_api/Augmentation/knowledge_graph/artifacts/*.json
+ai_api/Retrieval/knowledge_graph/artifacts/*.json

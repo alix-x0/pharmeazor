@@ -19,7 +19,6 @@ except ImportError:  # pragma: no cover - optional when running without Neo4j dr
     GraphDatabase = None  # type: ignore[assignment]
 
 from ai_api.Augmentation.inference_rules import apply_rules
-from ai_api.Augmentation.rules import build_system_prompt
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
 if load_dotenv is not None:
@@ -181,11 +180,7 @@ INSTRUCTIONS :
 
 def _call_llm(prompt: str, client: GroqOSSClient | None = None) -> str:
     llm = client or GroqOSSClient(LLMConfig.from_env(temperature=0.1))
-    messages = [
-        {"role": "system", "content": build_system_prompt()},
-        {"role": "user", "content": prompt},
-    ]
-    return llm.generate(messages).content
+    return llm.generate([{"role": "user", "content": prompt}]).content
 
 
 def _parse_llm_output(raw: str, abstained_fallback: bool) -> dict:

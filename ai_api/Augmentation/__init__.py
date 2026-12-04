@@ -32,7 +32,6 @@ from ai_api.Augmentation.rules import (
     detect_language,
     format_context,
     format_hit_context,
-    format_kg_decision,
     get_abstention_message,
     is_abstention_response,
 )
@@ -69,7 +68,6 @@ __all__ = [
     "detect_language",
     "format_context",
     "format_hit_context",
-    "format_kg_decision",
     "get_abstention_message",
     "is_abstention_response",
     "normalize_mode",

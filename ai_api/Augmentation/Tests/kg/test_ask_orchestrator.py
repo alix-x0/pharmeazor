@@ -1,6 +1,6 @@
 """
 Tests for ai_api.Augmentation.ask_orchestrator — KG reasoning orchestrator
-harmonized with Generation.GroqOSSClient and Augmentation.rules.
+using KG inference rules and Generation.GroqOSSClient.
 """
 
 import sys
@@ -45,7 +45,10 @@ class TestAskOrchestrator(unittest.TestCase):
         self.assertNotIn("quelle", kw)
 
     def test_parse_llm_output_extracts_fenced_json_and_fallback(self):
-        parsed = _parse_llm_output('```json\n{"answer": "3g/j", "sources": ["RCP"], "abstained": false}\n```', True)
+        parsed = _parse_llm_output(
+            '```json\n{"answer": "3g/j", "sources": ["RCP"], "abstained": false}\n```',
+            True,
+        )
         self.assertEqual(parsed["answer"], "3g/j")
         self.assertFalse(parsed["abstained"])
 
@@ -53,7 +56,7 @@ class TestAskOrchestrator(unittest.TestCase):
         self.assertEqual(fallback["answer"], "plain text response")
         self.assertTrue(fallback["abstained"])
 
-    def test_call_llm_delegates_to_groq_oss_client_with_system_rules(self):
+    def test_call_llm_delegates_to_groq_oss_client_with_kg_prompt(self):
         sdk = MagicMock()
         sdk.chat.completions.create.return_value = SimpleNamespace(
             model="openai/gpt-oss-120b",
@@ -73,10 +76,9 @@ class TestAskOrchestrator(unittest.TestCase):
 
         self.assertIn('"answer":"ok"', raw)
         sent_messages = sdk.chat.completions.create.call_args.kwargs["messages"]
-        self.assertEqual(sent_messages[0]["role"], "system")
-        self.assertIn("STRICT GROUNDING ONLY", sent_messages[0]["content"])
-        self.assertEqual(sent_messages[1]["role"], "user")
-        self.assertIn("ABSTENTION : True", sent_messages[1]["content"])
+        self.assertEqual(len(sent_messages), 1)
+        self.assertEqual(sent_messages[0]["role"], "user")
+        self.assertIn("ABSTENTION : True", sent_messages[0]["content"])
 
 
 if __name__ == "__main__":

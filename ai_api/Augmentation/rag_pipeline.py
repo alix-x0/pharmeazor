@@ -16,7 +16,6 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from ai_api.Augmentation.rules import (
     build_rag_messages,
-    format_kg_decision,
     get_abstention_message,
     is_abstention_response,
 )
@@ -347,8 +346,6 @@ class AugmentedRAG:
         filter_category: Optional[str] = None,
         filter_source: Optional[str] = None,
         filter_brand: Optional[str] = None,
-        extra_context: Optional[str] = None,
-        kg_decision: Optional[Dict[str, Any]] = None,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
     ) -> RAGAnswer:
@@ -368,18 +365,7 @@ class AugmentedRAG:
         )
         question_text = query.text.strip() if isinstance(query, SearchQuery) else str(query).strip()
 
-        merged_extra_parts: List[str] = []
-        if kg_decision:
-            kg_text = format_kg_decision(kg_decision)
-            if kg_text:
-                merged_extra_parts.append(kg_text)
-        if extra_context and extra_context.strip():
-            merged_extra_parts.append(extra_context.strip())
-        merged_extra = "\n\n".join(merged_extra_parts) if merged_extra_parts else None
-
-        kg_has_facts = bool(kg_decision and not kg_decision.get("abstained") and kg_decision.get("kept"))
-        has_extra = bool(extra_context and extra_context.strip()) or kg_has_facts
-        if not hits and not has_extra and self.abstain_on_empty:
+        if not hits and self.abstain_on_empty:
             elapsed = time.perf_counter() - started
             return RAGAnswer(
                 question=question_text,
@@ -398,7 +384,6 @@ class AugmentedRAG:
             hits,
             extra_rules=self.extra_rules,
             max_chars_per_hit=self.max_chars_per_hit,
-            extra_context=merged_extra,
         )
         llm_response = self.llm_client.generate(
             messages,
@@ -430,7 +415,6 @@ class AugmentedRAG:
         filter_category: Optional[str] = None,
         filter_source: Optional[str] = None,
         filter_brand: Optional[str] = None,
-        extra_context: Optional[str] = None,
     ) -> Dict[str, RAGAnswer]:
         """Run the same question across keyword, semantic, and/or hybrid modes."""
         selected = [normalize_mode(m) for m in modes] if modes else self.available_modes()
@@ -443,7 +427,6 @@ class AugmentedRAG:
                 filter_category=filter_category,
                 filter_source=filter_source,
                 filter_brand=filter_brand,
-                extra_context=extra_context,
             )
             for mode_name in selected
         }

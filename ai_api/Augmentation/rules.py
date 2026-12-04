@@ -5,7 +5,7 @@ AI behavioral, safety, and grounding rules for Pharmeazor Augmentation & RAG.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Dict, List, Optional, Sequence
 
 from ai_api.Retrieval.base import SearchHit
 
@@ -151,60 +151,18 @@ def format_hit_context(
     )
 
 
-def format_kg_decision(decision: Mapping[str, Any]) -> str:
-    """Format an inference_rules.apply_rules() decision into grounded KG context text."""
-    if not decision:
-        return ""
-    if decision.get("abstained"):
-        reason = decision.get("reason") or "insufficient_graph_evidence"
-        return f"KNOWLEDGE GRAPH STATUS: ABSTAINED ({reason})."
-
-    kept = decision.get("kept") or []
-    conflicts = decision.get("conflicts") or []
-    lines: List[str] = []
-
-    if kept:
-        lines.append("KNOWLEDGE GRAPH FACTS:")
-        for idx, fact in enumerate(kept, start=1):
-            src = fact.get("source_doc") or "Unknown"
-            auth = fact.get("source_authority") or "Unknown"
-            desc = f" | note={fact['description']}" if fact.get("description") else ""
-            lines.append(
-                f"- [KG {idx}] {fact.get('subject', '')} --{fact.get('relation', '')}--> "
-                f"{fact.get('object', '')} (source={src}, authority={auth}{desc})"
-            )
-
-    if conflicts:
-        lines.append("KNOWLEDGE GRAPH CONFLICTS DETECTED:")
-        for conflict in conflicts:
-            lines.append(
-                f"- {conflict.get('subject', '')} {conflict.get('relation', '')}: "
-                f"candidates={conflict.get('candidates', [])} ({conflict.get('reason', '')})"
-            )
-
-    return "\n".join(lines)
-
-
 def format_context(
     hits: Sequence[SearchHit],
     max_chars_per_hit: Optional[int] = None,
-    extra_context: Optional[str] = None,
 ) -> str:
-    """Format retrieved SearchHit objects (and optional extra context) for the LLM."""
-    parts: List[str] = []
-    if hits:
-        blocks = [
-            format_hit_context(hit, index=idx, max_chars=max_chars_per_hit)
-            for idx, hit in enumerate(hits, start=1)
-        ]
-        parts.append("\n\n---\n\n".join(blocks))
-    else:
-        parts.append("NO CONTEXT PASSAGES RETRIEVED.")
-
-    if extra_context and extra_context.strip():
-        parts.append(f"ADDITIONAL GROUNDED CONTEXT:\n{extra_context.strip()}")
-
-    return "\n\n===\n\n".join(parts)
+    """Format retrieved SearchHit objects into a numbered context block."""
+    if not hits:
+        return "NO CONTEXT PASSAGES RETRIEVED."
+    blocks = [
+        format_hit_context(hit, index=idx, max_chars=max_chars_per_hit)
+        for idx, hit in enumerate(hits, start=1)
+    ]
+    return "\n\n---\n\n".join(blocks)
 
 
 def build_rag_messages(
@@ -212,7 +170,6 @@ def build_rag_messages(
     hits: Sequence[SearchHit],
     extra_rules: Optional[Sequence[str]] = None,
     max_chars_per_hit: Optional[int] = None,
-    extra_context: Optional[str] = None,
 ) -> List[Dict[str, str]]:
     """Build OpenAI-compatible chat messages combining AI rules, RAG context, and question."""
     clean_question = question.strip()
@@ -220,11 +177,7 @@ def build_rag_messages(
         raise ValueError("Question cannot be empty.")
 
     system_prompt = build_system_prompt(extra_rules=extra_rules)
-    context_block = format_context(
-        hits,
-        max_chars_per_hit=max_chars_per_hit,
-        extra_context=extra_context,
-    )
+    context_block = format_context(hits, max_chars_per_hit=max_chars_per_hit)
 
     user_prompt = (
         "CONTEXT PASSAGES:\n"

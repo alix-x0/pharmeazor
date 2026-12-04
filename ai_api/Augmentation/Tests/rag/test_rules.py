@@ -1,5 +1,5 @@
 """
-Tests for ai_api.Augmentation.rules — AI clinical grounding rules and prompts.
+Tests for ai_api.Augmentation.rules — RAG AI clinical grounding rules and prompts.
 """
 
 import unittest
@@ -11,7 +11,6 @@ from ai_api.Augmentation.rules import (
     build_system_prompt,
     detect_language,
     format_context,
-    format_kg_decision,
     get_abstention_message,
     is_abstention_response,
 )
@@ -34,7 +33,7 @@ def _sample_hit(rank: int = 1, chunk_id: str = "c1") -> SearchHit:
     )
 
 
-class TestRules(unittest.TestCase):
+class TestRAGRules(unittest.TestCase):
     def test_system_prompt_contains_all_core_rules(self):
         prompt = build_system_prompt()
         self.assertIn("MANDATORY RULES", prompt)
@@ -56,42 +55,6 @@ class TestRules(unittest.TestCase):
         self.assertIn("source=anpp", ctx)
         self.assertIn("section=posology", ctx)
         self.assertIn("3000 mg par jour", ctx)
-
-    def test_format_context_includes_extra_context_when_provided(self):
-        ctx = format_context([_sample_hit()], extra_context="KG Fact: DOLIPRANE -> CONTAINS -> PARACÉTAMOL")
-        self.assertIn("ADDITIONAL GROUNDED CONTEXT:", ctx)
-        self.assertIn("KG Fact: DOLIPRANE -> CONTAINS -> PARACÉTAMOL", ctx)
-
-    def test_format_kg_decision_formats_facts_conflicts_and_abstention(self):
-        decision = {
-            "kept": [
-                {
-                    "subject": "DOLIPRANE",
-                    "relation": "HAS_MAX_DOSE",
-                    "object": "3g/j",
-                    "source_doc": "RCP ANPP",
-                    "source_authority": "ANPP_RCP",
-                    "description": "Adulte",
-                }
-            ],
-            "conflicts": [
-                {
-                    "subject": "DOLIPRANE",
-                    "relation": "HAS_MAX_DOSE",
-                    "candidates": ["3g/j", "4g/j"],
-                    "reason": "Two values",
-                }
-            ],
-            "abstained": False,
-        }
-        rendered = format_kg_decision(decision)
-        self.assertIn("KNOWLEDGE GRAPH FACTS:", rendered)
-        self.assertIn("[KG 1] DOLIPRANE --HAS_MAX_DOSE--> 3g/j", rendered)
-        self.assertIn("KNOWLEDGE GRAPH CONFLICTS DETECTED:", rendered)
-        self.assertEqual(
-            format_kg_decision({"abstained": True, "reason": "no_entity_resolved"}),
-            "KNOWLEDGE GRAPH STATUS: ABSTAINED (no_entity_resolved).",
-        )
 
     def test_format_context_truncates_when_max_chars_set(self):
         ctx = format_context([_sample_hit()], max_chars_per_hit=15)

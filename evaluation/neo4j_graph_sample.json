@@ -1,0 +1,848 @@
+{
+  "graph_source": "neo4j_online",
+  "candidate_count": 69458,
+  "sample_size": 30,
+  "seed": 42,
+  "sampling": "simple random sample (seed=42) from 69,458 online Neo4j clinical relations with a non-empty evidence quote and source document",
+  "clinical_relation_types": [
+    "HAS_ADVERSE_EFFECT",
+    "CONTRAINDICATED_FOR",
+    "INTERACTS_WITH",
+    "TREATS",
+    "REQUIRES_PRECAUTION_FOR",
+    "HAS_POSOLOGY",
+    "HAS_MAX_DOSE"
+  ],
+  "sample_relation_type_counts": {
+    "CONTRAINDICATED_FOR": 5,
+    "HAS_ADVERSE_EFFECT": 20,
+    "INTERACTS_WITH": 4,
+    "TREATS": 1
+  },
+  "automated_support": {
+    "supported": 28,
+    "flagged": 2,
+    "supported_percent": 93.3
+  },
+  "rows": [
+    {
+      "subject_id": "active_ingredient_diclofenac",
+      "subject": "Diclofénac",
+      "subject_type": "ACTIVE_INGREDIENT",
+      "relation_type": "CONTRAINDICATED_FOR",
+      "object_id": "contraindication_indique_dans_les_cas_suivants",
+      "object": "Indiqué dans les cas suivants :",
+      "object_type": "CONTRAINDICATION",
+      "description": "indiqué dans les cas suivants :",
+      "evidence_text": "indiqué dans les cas suivants :",
+      "evidence_texts": [
+        "indiqué dans les cas suivants :"
+      ],
+      "source_doc": "03_diclofenac/1_1/006_BIOFENAC.json",
+      "source_docs": [
+        "03_diclofenac/1_1/006_BIOFENAC.json"
+      ],
+      "section_key": "contre_indications",
+      "section_title": "Contre-indications :",
+      "confidence": 1.0,
+      "relation_id": "active_ingredient_diclofenac->CONTRAINDICATED_FOR->contraindication_indique_dans_les_cas_suivants",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 29,
+      "supported": true,
+      "audit_id": 1
+    },
+    {
+      "subject_id": "drug_bisoprolol_bgr_10_mg_comprime_pellicule_secable",
+      "subject": "BISOPROLOL BGR 10 MG, COMPRIMÉ PELLICULÉ SÉCABLE",
+      "subject_type": "DRUG",
+      "relation_type": "CONTRAINDICATED_FOR",
+      "object_id": "contraindication_formes_severes_des_troubles_arteriels_peripheriques_occlusif",
+      "object": "· formes sévères des troubles artériels périphériques occlusifs ou formes sévères du phénomène de raynaud ;",
+      "object_type": "CONTRAINDICATION",
+      "description": "· formes sévères des troubles artériels périphériques occlusifs ou formes sévères du phénomène de Raynaud ;",
+      "evidence_text": "· formes sévères des troubles artériels périphériques occlusifs ou formes sévères du phénomène de Raynaud ;",
+      "evidence_texts": [
+        "· formes sévères des troubles artériels périphériques occlusifs ou formes sévères du phénomène de Raynaud ;"
+      ],
+      "source_doc": "34_bisoprolol/4_4/021_bisoprolol-bgr-10-mg-comprime-pellicule-secable.json",
+      "source_docs": [
+        "34_bisoprolol/4_4/021_bisoprolol-bgr-10-mg-comprime-pellicule-secable.json"
+      ],
+      "section_key": "contre_indications",
+      "section_title": "Contre-indications",
+      "confidence": 1.0,
+      "relation_id": "drug_bisoprolol_bgr_10_mg_comprime_pellicule_secable->CONTRAINDICATED_FOR->contraindication_formes_severes_des_troubles_arteriels_peripheriques_occlusif",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 103,
+      "supported": true,
+      "audit_id": 2
+    },
+    {
+      "subject_id": "drug_cardensiel",
+      "subject": "CARDENSIEL",
+      "subject_type": "DRUG",
+      "relation_type": "CONTRAINDICATED_FOR",
+      "object_id": "contraindication_maladie_du_sinus",
+      "object": "· maladie du sinus ;",
+      "object_type": "CONTRAINDICATION",
+      "description": " Maladie du sinus ;",
+      "evidence_text": " Maladie du sinus ;",
+      "evidence_texts": [
+        " Maladie du sinus ;"
+      ],
+      "source_doc": "34_bisoprolol/1_1/002_CARDENSIEL.json",
+      "source_docs": [
+        "34_bisoprolol/1_1/002_CARDENSIEL.json"
+      ],
+      "section_key": "contre_indications",
+      "section_title": "Contre-indications",
+      "confidence": 1.0,
+      "relation_id": "drug_cardensiel->CONTRAINDICATED_FOR->contraindication_maladie_du_sinus",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 16,
+      "supported": true,
+      "audit_id": 3
+    },
+    {
+      "subject_id": "drug_celecoxib_arrow_lab_100_mg_gelule",
+      "subject": "CELECOXIB ARROW LAB 100 MG, GÉLULE",
+      "subject_type": "DRUG",
+      "relation_type": "CONTRAINDICATED_FOR",
+      "object_id": "contraindication_antecedents_d_asthme_de_rhinite_aigue_de_polypes_nasaux_d_de",
+      "object": "· antécédents d'asthme, de rhinite aiguë, de polypes nasaux, d'œdème de quincke, d'urticaire ou autres réactions de type allergique déclenchées par la prise d'acide acétylsalicylique (aspirine) ou d'autres anti",
+      "object_type": "CONTRAINDICATION",
+      "description": "· Antécédents d'asthme, de rhinite aiguë, de polypes nasaux, d'œdème de Quincke, d'urticaire ou autres réactions de type allergique déclenchées par la prise d'acide acétylsalicylique (aspirine) ou d'autres anti",
+      "evidence_text": "· Antécédents d'asthme, de rhinite aiguë, de polypes nasaux, d'œdème de Quincke, d'urticaire ou autres réactions de type allergique déclenchées par la prise d'acide acétylsalicylique (aspirine) ou d'autres anti",
+      "evidence_texts": [
+        "· Antécédents d'asthme, de rhinite aiguë, de polypes nasaux, d'œdème de Quincke, d'urticaire ou autres réactions de type allergique déclenchées par la prise d'acide acétylsalicylique (aspirine) ou d'autres anti"
+      ],
+      "source_doc": "09_celecoxib/4_4/017_celecoxib-arrow-lab-100-mg-gelule.json",
+      "source_docs": [
+        "09_celecoxib/4_4/017_celecoxib-arrow-lab-100-mg-gelule.json"
+      ],
+      "section_key": "contre_indications",
+      "section_title": "Contre-indications",
+      "confidence": 1.0,
+      "relation_id": "drug_celecoxib_arrow_lab_100_mg_gelule->CONTRAINDICATED_FOR->contraindication_antecedents_d_asthme_de_rhinite_aigue_de_polypes_nasaux_d_de",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 201,
+      "supported": true,
+      "audit_id": 4
+    },
+    {
+      "subject_id": "drug_ciprofloxacine_beker",
+      "subject": "CIPROFLOXACINE BEKER",
+      "subject_type": "DRUG",
+      "relation_type": "CONTRAINDICATED_FOR",
+      "object_id": "contraindication_hypersensibilite_a_la_substance_active_aux_autres_quinolones",
+      "object": "Hypersensibilité à la substance active, aux autres quinolones ou à l’un des excipients mentionnés à la rubrique 6.1.",
+      "object_type": "CONTRAINDICATION",
+      "description": "Hypersensibilité à la substance active, aux autres quinolones ou à l'un des",
+      "evidence_text": "Hypersensibilité à la substance active, aux autres quinolones ou à l'un des",
+      "evidence_texts": [
+        "Hypersensibilité à la substance active, aux autres quinolones ou à l'un des"
+      ],
+      "source_doc": "20_ciprofloxacine/1_1/001_CIPROFLOXACINE BEKER.json",
+      "source_docs": [
+        "20_ciprofloxacine/1_1/001_CIPROFLOXACINE BEKER.json"
+      ],
+      "section_key": "contre_indications",
+      "section_title": "- Contre-indications :",
+      "confidence": 1.0,
+      "relation_id": "drug_ciprofloxacine_beker->CONTRAINDICATED_FOR->contraindication_hypersensibilite_a_la_substance_active_aux_autres_quinolones",
+      "object_overlap": 0.625,
+      "frequency_only": false,
+      "evidence_length": 74,
+      "supported": true,
+      "audit_id": 5
+    },
+    {
+      "subject_id": "drug_atenolol_teva_50_mg_comprime_pellicule_secable",
+      "subject": "ATENOLOL TEVA 50 MG, COMPRIMÉ PELLICULÉ SÉCABLE",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_insuffisance_cardiaque",
+      "object": "Insuffisance cardiaque",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Insuffisance cardiaque",
+      "evidence_text": "Insuffisance cardiaque, ralentissement de la conduction auriculo",
+      "evidence_texts": [
+        "Insuffisance cardiaque, ralentissement de la conduction auriculo"
+      ],
+      "source_doc": "35_atenolol/4_4/023_atenolol-teva-50-mg-comprime-pellicule-secable.json",
+      "source_docs": [
+        "35_atenolol/4_4/023_atenolol-teva-50-mg-comprime-pellicule-secable.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_atenolol_teva_50_mg_comprime_pellicule_secable->HAS_ADVERSE_EFFECT->adverse_effect_insuffisance_cardiaque",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 63,
+      "supported": true,
+      "audit_id": 6
+    },
+    {
+      "subject_id": "drug_azithromycine_bgr_250_mg_comprime_pellicule",
+      "subject": "AZITHROMYCINE BGR 250 MG, COMPRIMÉ PELLICULÉ",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_candidose_buccale",
+      "object": "Candidose buccale",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Candidose buccale",
+      "evidence_text": "Candidose buccale",
+      "evidence_texts": [
+        "Candidose buccale"
+      ],
+      "source_doc": "18_azithromycine/4_4/013_azithromycine-bgr-250-mg-comprime-pellicule.json",
+      "source_docs": [
+        "18_azithromycine/4_4/013_azithromycine-bgr-250-mg-comprime-pellicule.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_azithromycine_bgr_250_mg_comprime_pellicule->HAS_ADVERSE_EFFECT->adverse_effect_candidose_buccale",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 17,
+      "supported": true,
+      "audit_id": 7
+    },
+    {
+      "subject_id": "drug_azithromycine_monodose_sandoz_250_mg_comprime_pellicule",
+      "subject": "AZITHROMYCINE MONODOSE SANDOZ 250 MG, COMPRIMÉ PELLICULÉ",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_lesions",
+      "object": "Lésions",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Lésions",
+      "evidence_text": "Lésions, intoxications et complications d’interventions",
+      "evidence_texts": [
+        "Lésions, intoxications et complications d’interventions"
+      ],
+      "source_doc": "18_azithromycine/4_4/003_azithromycine-monodose-sandoz-250-mg-comprime-pellicule.json",
+      "source_docs": [
+        "18_azithromycine/4_4/003_azithromycine-monodose-sandoz-250-mg-comprime-pellicule.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_azithromycine_monodose_sandoz_250_mg_comprime_pellicule->HAS_ADVERSE_EFFECT->adverse_effect_lesions",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 54,
+      "supported": true,
+      "audit_id": 8
+    },
+    {
+      "subject_id": "drug_azithromycine_monodose_sandoz_250_mg_comprime_pellicule",
+      "subject": "AZITHROMYCINE MONODOSE SANDOZ 250 MG, COMPRIMÉ PELLICULÉ",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_site_internet_https_signalement_social",
+      "object": "Site internet : https://signalement.social",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Site internet : https://signalement.social",
+      "evidence_text": "Site internet : https://signalement.social",
+      "evidence_texts": [
+        "Site internet : https://signalement.social"
+      ],
+      "source_doc": "18_azithromycine/4_4/003_azithromycine-monodose-sandoz-250-mg-comprime-pellicule.json",
+      "source_docs": [
+        "18_azithromycine/4_4/003_azithromycine-monodose-sandoz-250-mg-comprime-pellicule.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_azithromycine_monodose_sandoz_250_mg_comprime_pellicule->HAS_ADVERSE_EFFECT->adverse_effect_site_internet_https_signalement_social",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 38,
+      "supported": true,
+      "audit_id": 9
+    },
+    {
+      "subject_id": "drug_bactrim_solution_injectable_pour_perfusion",
+      "subject": "BACTRIM, SOLUTION INJECTABLE POUR PERFUSION",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_diarrhee",
+      "object": "Diarrhée",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Diarrhée",
+      "evidence_text": "Diarrhée, Colite pseudomembraneuse",
+      "evidence_texts": [
+        "Diarrhée, Colite pseudomembraneuse"
+      ],
+      "source_doc": "23_cotrimoxazole-sulfamethoxazole-trimethoprime/4_4/007_bactrim-solution-injectable-pour-perfusion.json",
+      "source_docs": [
+        "23_cotrimoxazole-sulfamethoxazole-trimethoprime/4_4/007_bactrim-solution-injectable-pour-perfusion.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_bactrim_solution_injectable_pour_perfusion->HAS_ADVERSE_EFFECT->adverse_effect_diarrhee",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 33,
+      "supported": true,
+      "audit_id": 10
+    },
+    {
+      "subject_id": "drug_ceftriaxone_eg_1_g_10_ml_poudre_et_solvant_pour_solution_inj",
+      "subject": "CEFTRIAXONE EG 1 G/10 ML, POUDRE ET SOLVANT POUR SOLUTION INJECTABLE (IV)",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_les_reactions_indesirables_les_plus_frequemment_rapportees_a",
+      "object": "Les réactions indésirables les plus fréquemment rapportées avec la ceftriaxone sont : éosinophilie",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Les réactions indésirables les plus fréquemment rapportées avec la ceftriaxone sont : éosinophilie",
+      "evidence_text": "Les réactions indésirables les plus fréquemment rapportées avec la ceftriaxone sont : éosinophilie, leucopénie, thrombocytopénie, diarrhées, éruption cutanée et augmentation des enzymes hépatiques.",
+      "evidence_texts": [
+        "Les réactions indésirables les plus fréquemment rapportées avec la ceftriaxone sont : éosinophilie, leucopénie, thrombocytopénie, diarrhées, éruption cutanée et augmentation des enzymes hépatiques."
+      ],
+      "source_doc": "17_ceftriaxone/4_4/027_ceftriaxone-eg-1-g-10-ml-poudre-et-solvant-pour-solution-inj.json",
+      "source_docs": [
+        "17_ceftriaxone/4_4/027_ceftriaxone-eg-1-g-10-ml-poudre-et-solvant-pour-solution-inj.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_ceftriaxone_eg_1_g_10_ml_poudre_et_solvant_pour_solution_inj->HAS_ADVERSE_EFFECT->adverse_effect_les_reactions_indesirables_les_plus_frequemment_rapportees_a",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 190,
+      "supported": true,
+      "audit_id": 11
+    },
+    {
+      "subject_id": "drug_celecoxib_arrow_lab_100_mg_gelule",
+      "subject": "CELECOXIB ARROW LAB 100 MG, GÉLULE",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_ulcere_intestinal",
+      "object": "Ulcère intestinal",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "ulcère intestinal",
+      "evidence_text": "intestinale 4 , ulcère duodénal, ulcère gastrique, ulcère œsophagien, ulcère intestinal,",
+      "evidence_texts": [
+        "intestinale 4 , ulcère duodénal, ulcère gastrique, ulcère œsophagien, ulcère intestinal,"
+      ],
+      "source_doc": "09_celecoxib/4_4/017_celecoxib-arrow-lab-100-mg-gelule.json",
+      "source_docs": [
+        "09_celecoxib/4_4/017_celecoxib-arrow-lab-100-mg-gelule.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_celecoxib_arrow_lab_100_mg_gelule->HAS_ADVERSE_EFFECT->adverse_effect_ulcere_intestinal",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 81,
+      "supported": true,
+      "audit_id": 12
+    },
+    {
+      "subject_id": "drug_celecoxib_capsule",
+      "subject": "CELECOXIB CAPSULE",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_by_system_organ_class_of_patients_with_events",
+      "object": "By system organ class (% of patients with events)",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "by System Organ Class (% of patients with events)",
+      "evidence_text": "Table 2: Adverse Events Occurring in ≥ 5% of JRA Patients in Any Treatment Group, by System Organ Class (% of patients with events)",
+      "evidence_texts": [
+        "Table 2: Adverse Events Occurring in ≥ 5% of JRA Patients in Any Treatment Group, by System Organ Class (% of patients with events)"
+      ],
+      "source_doc": "09_celecoxib/3_3/001_celecoxib-capsule.json",
+      "source_docs": [
+        "09_celecoxib/3_3/001_celecoxib-capsule.json"
+      ],
+      "section_key": "effets_indesirables_adverse reactions",
+      "section_title": "ADVERSE REACTIONS SECTION",
+      "confidence": 1.0,
+      "relation_id": "drug_celecoxib_capsule->HAS_ADVERSE_EFFECT->adverse_effect_by_system_organ_class_of_patients_with_events",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 122,
+      "supported": true,
+      "audit_id": 13
+    },
+    {
+      "subject_id": "drug_ciprofloxacine_viatris_500_mg_comprime_pellicule_secable",
+      "subject": "CIPROFLOXACINE VIATRIS 500 MG, COMPRIMÉ PELLICULÉ SÉCABLE",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_syndrome_de_kounis",
+      "object": "Syndrome de kounis #",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "syndrome de Kounis.",
+      "evidence_text": "Arythmie ventriculaire et torsades de pointes (rapportés principalement chez des patients présentant des facteurs de risque d’allongement de l’intervalle QT), allongement de l'intervalle QT observé lors d’un enregistrement ECG (voir rubriques 4.4 et 4.9), syndrome de Kounis.",
+      "evidence_texts": [
+        "Arythmie ventriculaire et torsades de pointes (rapportés principalement chez des patients présentant des facteurs de risque d’allongement de l’intervalle QT), allongement de l'intervalle QT observé lors d’un enregistrement ECG (voir rubriques 4.4 et 4.9), syndrome de Kounis."
+      ],
+      "source_doc": "20_ciprofloxacine/4_4/029_ciprofloxacine-viatris-500-mg-comprime-pellicule-secable.json",
+      "source_docs": [
+        "20_ciprofloxacine/4_4/029_ciprofloxacine-viatris-500-mg-comprime-pellicule-secable.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_ciprofloxacine_viatris_500_mg_comprime_pellicule_secable->HAS_ADVERSE_EFFECT->adverse_effect_syndrome_de_kounis",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 268,
+      "supported": true,
+      "audit_id": 14
+    },
+    {
+      "subject_id": "drug_clarithromycine_viatris_500_mg_comprime_pellicule",
+      "subject": "CLARITHROMYCINE VIATRIS 500 MG, COMPRIMÉ PELLICULÉ",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_flatulence",
+      "object": "Flatulence",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "flatulence",
+      "evidence_text": "œsophagien 2 , gastrite, proctalgie 2 , stomatite, glossite, distension abdominale 4 , constipation, sécheresse de la bouche, éructation, flatulence",
+      "evidence_texts": [
+        "œsophagien 2 , gastrite, proctalgie 2 , stomatite, glossite, distension abdominale 4 , constipation, sécheresse de la bouche, éructation, flatulence"
+      ],
+      "source_doc": "19_clarithromycine/4_4/015_clarithromycine-viatris-500-mg-comprime-pellicule.json",
+      "source_docs": [
+        "19_clarithromycine/4_4/015_clarithromycine-viatris-500-mg-comprime-pellicule.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_clarithromycine_viatris_500_mg_comprime_pellicule->HAS_ADVERSE_EFFECT->adverse_effect_flatulence",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 135,
+      "supported": true,
+      "audit_id": 15
+    },
+    {
+      "subject_id": "drug_clindamycine_kalceks_600_mg_4_ml_solution_injectable_pour_pe",
+      "subject": "CLINDAMYCINE KALCEKS 600 MG/4 ML, SOLUTION INJECTABLE/POUR PERFUSION",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_douleurs_abdominales",
+      "object": "Douleurs abdominales",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Douleurs abdominales",
+      "evidence_text": "Douleurs abdominales, œsophagite, nausées, vomissements",
+      "evidence_texts": [
+        "Douleurs abdominales, œsophagite, nausées, vomissements"
+      ],
+      "source_doc": "26_clindamycine/4_4/015_clindamycine-kalceks-600-mg-4-ml-solution-injectable-pour-pe.json",
+      "source_docs": [
+        "26_clindamycine/4_4/015_clindamycine-kalceks-600-mg-4-ml-solution-injectable-pour-pe.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_clindamycine_kalceks_600_mg_4_ml_solution_injectable_pour_pe->HAS_ADVERSE_EFFECT->adverse_effect_douleurs_abdominales",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 51,
+      "supported": true,
+      "audit_id": 16
+    },
+    {
+      "subject_id": "drug_codoliprane_500_mg_30_mg_comprime",
+      "subject": "CODOLIPRANE 500 MG/30 MG, COMPRIMÉ",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_frequence_indeterminee",
+      "object": "Fréquence indéterminée",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Fréquence indéterminée",
+      "evidence_text": "Fréquence indéterminée",
+      "evidence_texts": [
+        "Fréquence indéterminée"
+      ],
+      "source_doc": "11_paracetamol-codeine/4_4/003_codoliprane-500-mg-30-mg-comprime.json",
+      "source_docs": [
+        "11_paracetamol-codeine/4_4/003_codoliprane-500-mg-30-mg-comprime.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_codoliprane_500_mg_30_mg_comprime->HAS_ADVERSE_EFFECT->adverse_effect_frequence_indeterminee",
+      "object_overlap": 1.0,
+      "frequency_only": true,
+      "evidence_length": 22,
+      "supported": false,
+      "audit_id": 17
+    },
+    {
+      "subject_id": "drug_cotrimoxazole_teva_800_mg_160_mg_comprime",
+      "subject": "COTRIMOXAZOLE TEVA 800 MG/160 MG, COMPRIMÉ",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_dans_ces_cas",
+      "object": "Dans ces cas",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Dans ces cas",
+      "evidence_text": "Dans ces cas, l'augmentation de la kaliémie a été progressive et réversible à l'arrêt du traitement (voir rubrique 4.4).",
+      "evidence_texts": [
+        "Dans ces cas, l'augmentation de la kaliémie a été progressive et réversible à l'arrêt du traitement (voir rubrique 4.4)."
+      ],
+      "source_doc": "23_cotrimoxazole-sulfamethoxazole-trimethoprime/4_4/005_cotrimoxazole-teva-800-mg-160-mg-comprime.json",
+      "source_docs": [
+        "23_cotrimoxazole-sulfamethoxazole-trimethoprime/4_4/005_cotrimoxazole-teva-800-mg-160-mg-comprime.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_cotrimoxazole_teva_800_mg_160_mg_comprime->HAS_ADVERSE_EFFECT->adverse_effect_dans_ces_cas",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 116,
+      "supported": true,
+      "audit_id": 18
+    },
+    {
+      "subject_id": "drug_diclofenac_sodium_tablet_extended_release",
+      "subject": "DICLOFENAC SODIUM TABLET, EXTENDED RELEASE",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_glossitis",
+      "object": "Glossitis",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "glossitis",
+      "evidence_text": "dry mouth, esophagitis, gastric/peptic ulcers, gastritis, gastrointestinal bleeding, glossitis, hematemesis, hepatitis,",
+      "evidence_texts": [
+        "dry mouth, esophagitis, gastric/peptic ulcers, gastritis, gastrointestinal bleeding, glossitis, hematemesis, hepatitis,"
+      ],
+      "source_doc": "03_diclofenac/3_3/001_diclofenac-sodium-tablet-extended-release.json",
+      "source_docs": [
+        "03_diclofenac/3_3/001_diclofenac-sodium-tablet-extended-release.json"
+      ],
+      "section_key": "effets_indesirables_adverse reactions",
+      "section_title": "ADVERSE REACTIONS",
+      "confidence": 1.0,
+      "relation_id": "drug_diclofenac_sodium_tablet_extended_release->HAS_ADVERSE_EFFECT->adverse_effect_glossitis",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 111,
+      "supported": true,
+      "audit_id": 19
+    },
+    {
+      "subject_id": "drug_enalapril_maleate_tablet",
+      "subject": "ENALAPRIL MALEATE TABLET",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_dry_eyes",
+      "object": "Dry eyes",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "dry eyes",
+      "evidence_text": "Special Senses: Blurred vision, taste alteration, anosmia, tinnitus, conjunctivitis, dry eyes, tearing.",
+      "evidence_texts": [
+        "Special Senses: Blurred vision, taste alteration, anosmia, tinnitus, conjunctivitis, dry eyes, tearing."
+      ],
+      "source_doc": "31_enalapril/3_3/003_enalapril-maleate-tablet.json",
+      "source_docs": [
+        "31_enalapril/3_3/003_enalapril-maleate-tablet.json"
+      ],
+      "section_key": "effets_indesirables_adverse reactions",
+      "section_title": "ADVERSE REACTIONS",
+      "confidence": 1.0,
+      "relation_id": "drug_enalapril_maleate_tablet->HAS_ADVERSE_EFFECT->adverse_effect_dry_eyes",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 95,
+      "supported": true,
+      "audit_id": 20
+    },
+    {
+      "subject_id": "drug_ketoprofene_teva_lp_100_mg_comprime_secable_a_liberation_pro",
+      "subject": "KETOPROFENE TEVA LP 100 MG, COMPRIMÉ SÉCABLE À LIBÉRATION PROLONGÉE",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_peu_frequent_deme",
+      "object": "Peu fréquent : œdème",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "· Peu fréquent : œdème",
+      "evidence_text": "· Peu fréquent : œdème,",
+      "evidence_texts": [
+        "· Peu fréquent : œdème,"
+      ],
+      "source_doc": "04_ketoprofene/4_4/031_ketoprofene-teva-lp-100-mg-comprime-secable-a-liberation-pro.json",
+      "source_docs": [
+        "04_ketoprofene/4_4/031_ketoprofene-teva-lp-100-mg-comprime-secable-a-liberation-pro.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_ketoprofene_teva_lp_100_mg_comprime_secable_a_liberation_pro->HAS_ADVERSE_EFFECT->adverse_effect_peu_frequent_deme",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 17,
+      "supported": true,
+      "audit_id": 21
+    },
+    {
+      "subject_id": "drug_lazartan",
+      "subject": "LAZARTAN",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_elevation_de_l_alanine",
+      "object": "Elévation de l’alanine",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Elévation de l’alanine",
+      "evidence_text": "Elévation de l’alanine",
+      "evidence_texts": [
+        "Elévation de l’alanine"
+      ],
+      "source_doc": "32_losartan/1_1/002_LAZARTAN.json",
+      "source_docs": [
+        "32_losartan/1_1/001_LAZARTAN.json",
+        "32_losartan/1_1/002_LAZARTAN.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_lazartan->HAS_ADVERSE_EFFECT->adverse_effect_elevation_de_l_alanine",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 22,
+      "supported": true,
+      "audit_id": 22
+    },
+    {
+      "subject_id": "drug_lazartan",
+      "subject": "LAZARTAN",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_marche",
+      "object": "Marché",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "marché",
+      "evidence_text": "marché",
+      "evidence_texts": [
+        "marché"
+      ],
+      "source_doc": "32_losartan/1_1/002_LAZARTAN.json",
+      "source_docs": [
+        "32_losartan/1_1/001_LAZARTAN.json",
+        "32_losartan/1_1/002_LAZARTAN.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_lazartan->HAS_ADVERSE_EFFECT->adverse_effect_marche",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 6,
+      "supported": false,
+      "audit_id": 23
+    },
+    {
+      "subject_id": "drug_nurofentabs_200_mg_comprime_orodispersible",
+      "subject": "NUROFENTABS 200 MG, COMPRIMÉ ORODISPERSIBLE",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_intestinales_telles_que_douleurs_abdominales",
+      "object": "Intestinales telles que douleurs abdominales",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "intestinales telles que douleurs abdominales",
+      "evidence_text": "intestinales telles que douleurs abdominales, nausées et dyspepsies. Diarrhée, flatulence, constipation, brûlure d’estomac, vomissements et légères pertes de sang gastro",
+      "evidence_texts": [
+        "intestinales telles que douleurs abdominales, nausées et dyspepsies. Diarrhée, flatulence, constipation, brûlure d’estomac, vomissements et légères pertes de sang gastro"
+      ],
+      "source_doc": "02_ibuprofene/4_4/021_nurofentabs-200-mg-comprime-orodispersible.json",
+      "source_docs": [
+        "02_ibuprofene/4_4/021_nurofentabs-200-mg-comprime-orodispersible.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_nurofentabs_200_mg_comprime_orodispersible->HAS_ADVERSE_EFFECT->adverse_effect_intestinales_telles_que_douleurs_abdominales",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 163,
+      "supported": true,
+      "audit_id": 24
+    },
+    {
+      "subject_id": "drug_paracetamol_biogaran_500_mg_comprime_effervescent",
+      "subject": "PARACETAMOL BIOGARAN 500 MG, COMPRIMÉ EFFERVESCENT",
+      "subject_type": "DRUG",
+      "relation_type": "HAS_ADVERSE_EFFECT",
+      "object_id": "adverse_effect_purpura_2",
+      "object": "Purpura 2",
+      "object_type": "ADVERSE_EFFECT",
+      "description": "Purpura 2",
+      "evidence_text": "Purpura 2",
+      "evidence_texts": [
+        "Purpura 2"
+      ],
+      "source_doc": "01_paracetamol/4_4/015_paracetamol-biogaran-500-mg-comprime-effervescent.json",
+      "source_docs": [
+        "01_paracetamol/4_4/015_paracetamol-biogaran-500-mg-comprime-effervescent.json"
+      ],
+      "section_key": "effets_indesirables",
+      "section_title": "Effets indésirables",
+      "confidence": 1.0,
+      "relation_id": "drug_paracetamol_biogaran_500_mg_comprime_effervescent->HAS_ADVERSE_EFFECT->adverse_effect_purpura_2",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 9,
+      "supported": true,
+      "audit_id": 25
+    },
+    {
+      "subject_id": "active_ingredient_ketoprofene",
+      "subject": "Kétoprofène",
+      "subject_type": "ACTIVE_INGREDIENT",
+      "relation_type": "INTERACTS_WITH",
+      "object_id": "interacting_drug_diuretiques",
+      "object": "Diurétiques",
+      "object_type": "INTERACTING_DRUG",
+      "description": "+ Diurétiques : Insuffisance rénale aiguë chez le malade à risque (sujet âgé et/ou déshydraté) par diminution de la filtration glomérulaire (inhibition des prostaglandines vasodilatatrices due aux AINS). Par ailleurs, réduction de l'effet anti hypertenseur. Hydrater le malade et surveiller la fonction rénale en début de traitement.",
+      "evidence_text": "+ Diurétiques",
+      "evidence_texts": [
+        "+ Diurétiques"
+      ],
+      "source_doc": "04_ketoprofene/4_4/035_ketoprofene-biogaran-lp-100-mg-comprime-secable-a-liberation.json",
+      "source_docs": [
+        "04_ketoprofene/4_4/009_ketoprofene-cristers-100-mg-comprime-pellicule.json",
+        "04_ketoprofene/4_4/011_ketoprofene-viatris-lp-100-mg-comprime-secable-a-liberation-.json",
+        "04_ketoprofene/4_4/017_ketoprofene-cristers-50-mg-gelule.json",
+        "04_ketoprofene/4_4/019_ketoprofene-eg-lp-100-mg-comprime-secable-a-liberation-prolo.json",
+        "04_ketoprofene/4_4/021_ketoprofene-cristers-lp-200-mg-comprime-enrobe-a-liberation-.json",
+        "04_ketoprofene/4_4/029_profenid-100-mg-poudre-pour-solution-injectable-i-v-en-flaco.json",
+        "04_ketoprofene/4_4/031_ketoprofene-teva-lp-100-mg-comprime-secable-a-liberation-pro.json",
+        "04_ketoprofene/4_4/035_ketoprofene-biogaran-lp-100-mg-comprime-secable-a-liberation.json"
+      ],
+      "section_key": "interactions",
+      "section_title": "Interactions avec d'autres médicaments et autres formes d'interactions",
+      "confidence": 1.0,
+      "relation_id": "active_ingredient_ketoprofene->INTERACTS_WITH->interacting_drug_diuretiques",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 11,
+      "supported": true,
+      "audit_id": 26
+    },
+    {
+      "subject_id": "active_ingredient_nebivolol_sous_forme_de_chlorhydrate_de_nebivolol_excipients",
+      "subject": "Nébivolol / sous forme de chlorhydrate de nébivolol / excipients à effet notoire : chaque comprimé contient",
+      "subject_type": "ACTIVE_INGREDIENT",
+      "relation_type": "INTERACTS_WITH",
+      "object_id": "interacting_drug_antipsychotiques_antidepresseurs_tricycliques_barbituriques_",
+      "object": "Antipsychotiques, antidépresseurs (tricycliques, barbituriques et phénothiazines)",
+      "object_type": "INTERACTING_DRUG",
+      "description": "+ Antipsychotiques, antidépresseurs (tricycliques, barbituriques et phénothiazines) : L'utilisation concomitante d'antipsychotiques ou d'antidépresseurs peut augmenter l'effet hypotenseur des bêtabloquants (effet additif).",
+      "evidence_text": "+ Antipsychotiques, antidépresseurs (tricycliques, barbituriques et phénothiazines)",
+      "evidence_texts": [
+        "+ Antipsychotiques, antidépresseurs (tricycliques, barbituriques et phénothiazines)"
+      ],
+      "source_doc": "36_nebivolol/4_4/007_nebivolol-viatris-5-mg-comprime-quadrisecable.json",
+      "source_docs": [
+        "36_nebivolol/4_4/007_nebivolol-viatris-5-mg-comprime-quadrisecable.json"
+      ],
+      "section_key": "interactions",
+      "section_title": "Interactions pharmacodynamiques",
+      "confidence": 1.0,
+      "relation_id": "active_ingredient_nebivolol_sous_forme_de_chlorhydrate_de_nebivolol_excipients->INTERACTS_WITH->interacting_drug_antipsychotiques_antidepresseurs_tricycliques_barbituriques_",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 77,
+      "supported": true,
+      "audit_id": 27
+    },
+    {
+      "subject_id": "active_ingredient_paracetamol_phosphate_de_codeine_hemihydrate_ce_qui_equivaut",
+      "subject": "Paracétamol / phosphate de codéine hémihydraté / (ce qui équivaut à",
+      "subject_type": "ACTIVE_INGREDIENT",
+      "relation_type": "INTERACTS_WITH",
+      "object_id": "interacting_drug_morphiniques_agonistes_antagonistes_buprenorphine_nalbuphine",
+      "object": "Morphiniques agonistes-antagonistes (buprénorphine, nalbuphine)",
+      "object_type": "INTERACTING_DRUG",
+      "description": "+ Morphiniques agonistes-antagonistes : buprénorphine, nalbuphine, : Diminution de l'effet antalgique ou antitussif de la codéine par blocage compétitif des récepteurs, avec risque d'apparition d'un syndrome de sevrage.",
+      "evidence_text": "+ Morphiniques agonistes-antagonistes : buprénorphine, nalbuphine,",
+      "evidence_texts": [
+        "+ Morphiniques agonistes-antagonistes : buprénorphine, nalbuphine,"
+      ],
+      "source_doc": "11_paracetamol-codeine/4_4/013_paracetamol-codeine-pierre-fabre-300-mg-25-mg-comprime.json",
+      "source_docs": [
+        "11_paracetamol-codeine/4_4/013_paracetamol-codeine-pierre-fabre-300-mg-25-mg-comprime.json"
+      ],
+      "section_key": "interactions",
+      "section_title": "Interactions avec les examens paracliniques",
+      "confidence": 1.0,
+      "relation_id": "active_ingredient_paracetamol_phosphate_de_codeine_hemihydrate_ce_qui_equivaut->INTERACTS_WITH->interacting_drug_morphiniques_agonistes_antagonistes_buprenorphine_nalbuphine",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 60,
+      "supported": true,
+      "audit_id": 28
+    },
+    {
+      "subject_id": "drug_naprosyne_1000_mg_comprime",
+      "subject": "NAPROSYNE 1000 MG, COMPRIMÉ",
+      "subject_type": "DRUG",
+      "relation_type": "INTERACTS_WITH",
+      "object_id": "interacting_drug_autres_ains",
+      "object": "Autres ains",
+      "object_type": "INTERACTING_DRUG",
+      "description": "+ Autres AINS : Majoration du risque ulcérogène et hémorragique digestif.",
+      "evidence_text": "+ Autres AINS",
+      "evidence_texts": [
+        "+ Autres AINS"
+      ],
+      "source_doc": "05_naproxene/4_4/001_naprosyne-1000-mg-comprime.json",
+      "source_docs": [
+        "05_naproxene/4_4/001_naprosyne-1000-mg-comprime.json"
+      ],
+      "section_key": "interactions",
+      "section_title": "Interactions avec d'autres médicaments et autres formes d'interactions",
+      "confidence": 1.0,
+      "relation_id": "drug_naprosyne_1000_mg_comprime->INTERACTS_WITH->interacting_drug_autres_ains",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 11,
+      "supported": true,
+      "audit_id": 29
+    },
+    {
+      "subject_id": "drug_cebrex_200",
+      "subject": "CEBREX 200",
+      "subject_type": "DRUG",
+      "relation_type": "TREATS",
+      "object_id": "indication_cebrex_est_indique_chez_l_adulte_dans_le_soulagement_des_sym",
+      "object": "Cebrex est indiqué chez l’adulte dans le soulagement des symptômes dans le traitement de l’arthrose,",
+      "object_type": "INDICATION",
+      "description": "CEBREX est indiqué chez l’adulte dans le soulagement des symptômes dans le traitement de l’arthrose,",
+      "evidence_text": "CEBREX est indiqué chez l’adulte dans le soulagement des symptômes dans le traitement de l’arthrose,",
+      "evidence_texts": [
+        "CEBREX est indiqué chez l’adulte dans le soulagement des symptômes dans le traitement de l’arthrose,"
+      ],
+      "source_doc": "09_celecoxib/1_1/002_CEBREX 200.json",
+      "source_docs": [
+        "09_celecoxib/1_1/002_CEBREX 200.json"
+      ],
+      "section_key": "indications",
+      "section_title": "Indications thérapeutiques",
+      "confidence": 1.0,
+      "relation_id": "drug_cebrex_200->TREATS->indication_cebrex_est_indique_chez_l_adulte_dans_le_soulagement_des_sym",
+      "object_overlap": 1.0,
+      "frequency_only": false,
+      "evidence_length": 99,
+      "supported": true,
+      "audit_id": 30
+    }
+  ]
+}

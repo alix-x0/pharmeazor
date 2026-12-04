@@ -2,7 +2,7 @@
   "benchmark_version": "0.2.0",
   "corpus_version": "2026-08",
   "description": "Labeled retrieval benchmark for lexical, dense semantic, and hybrid search over the Pharmeazor medicine corpus.",
-  "chunk_source": "ai_api.Retrieval.chunking.chunk_corpus(data/outputs_data)",
+  "chunk_source": "ai_api.Retrieval.vector_search.chunking.chunk_corpus(data/outputs_data)",
   "k_values": [1, 3, 5, 10],
   "relevance_legend": {
     "chunk_ids": 2,

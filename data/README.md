@@ -6,11 +6,11 @@ Ce dossier contient la base de connaissances pharmaceutique officielle (ANPP - A
 
 ## 1. Vue d'ensemble des Données
 
-- **Source principale** : Agence Nationale des Produits Pharmaceutiques (ANPP - Algérie) + notices officielles.
+- **Sources** : ANPP (Algérie), BDPM/ANSM (France), DailyMed (FDA/NLM, USA) et Pharm'Net DZ (Algérie). Voir [`data/sources.md`](sources.md) pour le détail complet.
 - **Classes thérapeutiques (DCI)** : 40 dossiers majeurs (paracétamol, ibuprofène, amoxicilline, tramadol, amlodipine, etc.).
-- **Documents totaux** : **989 monographies** complètes.
-  - **RCP** (Résumé des Caractéristiques du Produit - professionnels de santé) : ~462
-  - **Notices** (destinées aux patients) : ~432
+- **Documents totaux dans `outputs_data/`** : **3 359 documents JSON** (6 718 fichiers `.json` + `.md`) :
+  - **989 monographies filtrées** (suivies dans `_MANIFESTE.csv`) : `462` RCP (`29` ANPP + `433` BDPM), `432` Notices (BDPM), `95` Labels (DailyMed).
+  - **2 370 fiches produits Pharm'Net DZ** (`doc_type: fiche_produit`, sous-dossiers `2_2/`, hors `_MANIFESTE.csv`).
 - **Marques commerciales uniques** : +518 médicaments enregistrés en Algérie (Doliprane, Algésic, Clamoxyl, Acupan, Aldomet, etc.).
 - **Formats disponibles** :
   - `.json` : Métadonnées complètes + sections cliniques structurées (indications, contre-indications, posologie, interactions, effets indésirables, etc.).
@@ -26,7 +26,7 @@ data/
 ├── loader.py                  # DrugCorpusLoader & RAGChunk generator
 ├── inspect_corpus.py          # Script de test & inspection (python data/inspect_corpus.py)
 ├── README.md                  # Ce guide
-└── outputs_data/               # 1,983 fichiers (JSON + MD) et fichiers de synthèse
+└── outputs_data/               # 6,718 fichiers (3,359 JSON + 3,359 MD) et 5 fichiers de synthèse
     ├── LIRE_MOI.txt           # Synthèse du filtrage
     ├── _MANIFESTE.csv         # Décisions d'audit (1,320 lignes)
     ├── _RESUME.csv            # Synthèse par DCI (40 dossiers)
@@ -50,7 +50,7 @@ data/
 from data.loader import DrugCorpusLoader
 
 loader = DrugCorpusLoader()
-print(f"Total documents: {len(loader)}") # 989
+print(f"Total documents: {len(loader)}") # 3359 (989 monographies + 2370 fiches Pharm'Net)
 
 # Filtrer par DCI ou marque
 doliprane_docs = loader.filter(brand="DOLIPRANE")

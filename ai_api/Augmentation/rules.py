@@ -5,7 +5,7 @@ AI behavioral, safety, and grounding rules for Pharmeazor Augmentation & RAG.
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from ai_api.Retrieval.base import SearchHit
 
@@ -149,6 +149,40 @@ def format_hit_context(
         f"{header_line}"
         f"Content:\n{content}"
     )
+
+
+def format_kg_decision(decision: Mapping[str, Any]) -> str:
+    """Format an inference_rules.apply_rules() decision into grounded KG context text."""
+    if not decision:
+        return ""
+    if decision.get("abstained"):
+        reason = decision.get("reason") or "insufficient_graph_evidence"
+        return f"KNOWLEDGE GRAPH STATUS: ABSTAINED ({reason})."
+
+    kept = decision.get("kept") or []
+    conflicts = decision.get("conflicts") or []
+    lines: List[str] = []
+
+    if kept:
+        lines.append("KNOWLEDGE GRAPH FACTS:")
+        for idx, fact in enumerate(kept, start=1):
+            src = fact.get("source_doc") or "Unknown"
+            auth = fact.get("source_authority") or "Unknown"
+            desc = f" | note={fact['description']}" if fact.get("description") else ""
+            lines.append(
+                f"- [KG {idx}] {fact.get('subject', '')} --{fact.get('relation', '')}--> "
+                f"{fact.get('object', '')} (source={src}, authority={auth}{desc})"
+            )
+
+    if conflicts:
+        lines.append("KNOWLEDGE GRAPH CONFLICTS DETECTED:")
+        for conflict in conflicts:
+            lines.append(
+                f"- {conflict.get('subject', '')} {conflict.get('relation', '')}: "
+                f"candidates={conflict.get('candidates', [])} ({conflict.get('reason', '')})"
+            )
+
+    return "\n".join(lines)
 
 
 def format_context(

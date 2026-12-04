@@ -6,6 +6,15 @@ to Groq's openai/gpt-oss-120b model under strict clinical grounding and
 abstention rules.
 """
 
+from ai_api.Augmentation.inference_rules import (
+    MAX_FACTS_TO_LLM,
+    SINGLE_VALUED_RELATIONS,
+    SOURCE_AUTHORITY_RANK,
+    apply_rules,
+    dedupe_keep_best,
+    detect_conflicts,
+    rows_to_facts,
+)
 from ai_api.Augmentation.rag_pipeline import (
     CANONICAL_MODES,
     MODE_ALIASES,
@@ -23,6 +32,7 @@ from ai_api.Augmentation.rules import (
     detect_language,
     format_context,
     format_hit_context,
+    format_kg_decision,
     get_abstention_message,
     is_abstention_response,
 )
@@ -44,16 +54,24 @@ __all__ = [
     "GroqOSSClient",
     "LLMConfig",
     "LLMResponse",
+    "MAX_FACTS_TO_LLM",
     "MODE_ALIASES",
     "PHARMEAZOR_SYSTEM_RULES",
     "RAGAnswer",
+    "SINGLE_VALUED_RELATIONS",
+    "SOURCE_AUTHORITY_RANK",
     "SearchEngineRAG",
+    "apply_rules",
     "build_rag_messages",
     "build_system_prompt",
+    "dedupe_keep_best",
+    "detect_conflicts",
     "detect_language",
     "format_context",
     "format_hit_context",
+    "format_kg_decision",
     "get_abstention_message",
     "is_abstention_response",
     "normalize_mode",
+    "rows_to_facts",
 ]

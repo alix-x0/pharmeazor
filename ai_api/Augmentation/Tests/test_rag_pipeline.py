@@ -213,6 +213,31 @@ class TestAugmentedRAG(unittest.TestCase):
         self.assertEqual(comparison["semantic"].retriever_name, "dense")
         self.assertEqual(comparison["hybrid"].retriever_name, "hybrid_rrf")
 
+    def test_answer_combines_rag_hits_with_kg_decision(self):
+        decision = {
+            "kept": [
+                {
+                    "subject": "DOLIPRANE",
+                    "relation": "HAS_MAX_DOSE",
+                    "object": "4000 mg/j",
+                    "source_doc": "RCP ANPP",
+                    "source_authority": "ANPP_RCP",
+                    "description": "Sur avis médical",
+                }
+            ],
+            "conflicts": [],
+            "abstained": False,
+        }
+        res = self.rag.answer(
+            "Quelle est la dose maximale ?",
+            mode="hybrid",
+            kg_decision=decision,
+        )
+        self.assertFalse(res.abstained)
+        sent_user = self.sdk.chat.completions.create.call_args.kwargs["messages"][1]["content"]
+        self.assertIn("KNOWLEDGE GRAPH FACTS:", sent_user)
+        self.assertIn("DOLIPRANE --HAS_MAX_DOSE--> 4000 mg/j", sent_user)
+
     def test_unconfigured_mode_raises_value_error(self):
         kw_only = AugmentedRAG(
             keyword_retriever=self.keyword,

@@ -38,14 +38,16 @@ Per `data/outputs_data/LIRE_MOI.txt` and `data/outputs_data/_MANIFESTE.csv`, onl
 | `exclude_vet` | **4** | Veterinary products (`dailymed`: 4) |
 | **Total Raw** | **1,320** | Total entries in `_MANIFESTE.csv` |
 
-### 2.2 Distribution by Source and Document Type (within the 989)
+### 2.2 Distribution by Source and Document Type (989 Curated + Pharm'Net `2_2/`)
 
-| Source | Subfolder | Document Type | Count | Share of 989 |
-| :--- | :--- | :--- | ---: | ---: |
-| **BDPM** | `4_4/` | `rcp` (433) + `notice` (432) | **865** | **87.46%** |
-| **DailyMed** | `3_3/` | `label` (95) | **95** | **9.61%** |
-| **ANPP** | `1_1/` | `rcp` (29) | **29** | **2.93%** |
-| **Total** | — | `462` RCP + `432` Notice + `95` Label | **989** | **100.00%** |
+| Source | Subfolder | Document Type | Count | Share of 989 | Share of 3,359 |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| **BDPM** | `4_4/` | `rcp` (433) + `notice` (432) | **865** | **87.46%** | 25.75% |
+| **DailyMed** | `3_3/` | `label` (95) | **95** | **9.61%** | 2.83% |
+| **ANPP** | `1_1/` | `rcp` (29) | **29** | **2.93%** | 0.86% |
+| **Subtotal (Curated 989)** | `1_1/`, `3_3/`, `4_4/` | `462` RCP + `432` Notice + `95` Label | **989** | **100.00%** | **29.44%** |
+| **Pharm'Net DZ** | `2_2/` | `fiche_produit` (2,370) | **2,370** | *(outside 989)* | **70.56%** |
+| **Grand Total (`outputs_data/`)** | `1_1/` – `4_4/` | `3,359` JSON (`6,718` `.json`+`.md`) | **3,359** | — | **100.00%** |
 
 ### 2.3 ANPP Coverage Across the 40 Target DCIs
 

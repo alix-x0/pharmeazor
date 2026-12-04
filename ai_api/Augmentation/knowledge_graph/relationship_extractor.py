@@ -492,7 +492,7 @@ class RelationshipExtractor:
         """
         source_authority = sec_context.get("source_authority")
         collection_date = sec_context.get("collection_date")
-        sentences = [s.strip() for s in re.split(r"[\n\.]+", text) if len(s.strip()) >= 5]
+        sentences = [s.strip() for s in re.split(r"[\n\.]+", rule_text) if len(s.strip()) >= 5]
 
         for sentence in sentences:
             s_low = sentence.lower()

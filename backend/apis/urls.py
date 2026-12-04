@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import (TokenObtainPairView, TokenRefreshView)
 from .views import *
+from .ai_views import ai_chat, ai_health
 
 urlpatterns = [
     # Authentication
@@ -22,4 +23,10 @@ urlpatterns = [
     path('medication-profile/<int:pk>/', MedicationProfileDelete.as_view(), name='medication-profile-delete'),
     path('medication-profile/check/', check_against_profile, name='check-against-profile'),
     path('medication-profile/scan/', scan_prescription, name='scan-prescription'),
-]
+
+    # Independent AI Chat (GPT-OSS-120B via Groq)
+    path('ai/chat/', ai_chat, name='ai-chat'),
+    path('ai/chat', ai_chat, name='ai-chat-no-slash'),
+    path('ai/health/', ai_health, name='ai-health'),
+    path('ai/health', ai_health, name='ai-health-no-slash'),
+]

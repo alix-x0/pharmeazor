@@ -1,0 +1,77 @@
+"""Controller views for the independent GPT-OSS-120B AI chat endpoint."""
+
+from rest_framework import serializers, status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+
+from .services.ai_chat_service import (
+    MAX_HISTORY_MESSAGES,
+    MAX_MESSAGE_LENGTH,
+    AIChatServiceError,
+    generate_ai_chat_reply,
+    get_ai_status,
+)
+
+
+class ChatHistoryItemSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=["user", "assistant"])
+    content = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+
+class AIChatRequestSerializer(serializers.Serializer):
+    message = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        trim_whitespace=True,
+        max_length=MAX_MESSAGE_LENGTH,
+    )
+    history = ChatHistoryItemSerializer(many=True, required=False, default=list)
+    temperature = serializers.FloatField(required=False, min_value=0.0, max_value=2.0, default=0.4)
+    max_tokens = serializers.IntegerField(required=False, min_value=1, max_value=4096)
+
+    def validate_history(self, value):
+        if len(value) > MAX_HISTORY_MESSAGES:
+            return value[-MAX_HISTORY_MESSAGES:]
+        return value
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def ai_health(request):
+    """Report AI chat configuration status without exposing secrets."""
+    return Response(get_ai_status(), status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def ai_chat(request):
+    """Handle direct conversational requests to GPT-OSS-120B via Groq."""
+    serializer = AIChatRequestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(
+            {
+                "error": "Invalid request payload.",
+                "error_code": "validation_error",
+                "details": serializer.errors,
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    validated = serializer.validated_data
+    try:
+        result = generate_ai_chat_reply(
+            message=validated["message"],
+            history=validated.get("history"),
+            temperature=validated.get("temperature", 0.4),
+            max_tokens=validated.get("max_tokens"),
+        )
+        return Response(result, status=status.HTTP_200_OK)
+    except AIChatServiceError as exc:
+        payload = {
+            "error": exc.message,
+            "error_code": exc.error_code,
+        }
+        if exc.retry_after is not None:
+            payload["retry_after"] = exc.retry_after
+        return Response(payload, status=exc.status_code)

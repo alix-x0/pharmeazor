@@ -378,3 +378,8 @@ def graph_entity(entity_id: str) -> Dict[str, Any]:
     if entity is None:
         raise HTTPException(status_code=404, detail=f"Graph entity '{entity_id}' was not found.")
     return entity.to_dict()
+
+
+from ai_api.Augmentation.ask_orchestrator import router as kg_reasoning_router
+
+app.include_router(kg_reasoning_router)

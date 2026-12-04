@@ -3,13 +3,22 @@ from datetime import timedelta
 from dotenv import load_dotenv
 import os 
 
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load backend/.env first, then repository-root .env as fallback
+load_dotenv(BASE_DIR / '.env')
+load_dotenv(BASE_DIR.parent / '.env')
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-change-this-in-production')
 
 FASTAPI_BASE = os.getenv('FASTAPI_BASE', 'http://localhost:8001')
+
+# Independent AI Chat configuration (GPT-OSS-120B via Groq)
+GROQ_API_KEY = os.getenv('GROQ_API_KEY') or os.getenv('api_key_qroq', '')
+GROQ_BASE_URL = os.getenv('GROQ_BASE_URL', 'https://api.groq.com/openai/v1')
+AI_MODEL = os.getenv('AI_MODEL', 'openai/gpt-oss-120b')
+AI_REQUEST_TIMEOUT = float(os.getenv('AI_REQUEST_TIMEOUT', '60'))
+AI_MAX_TOKENS = int(os.getenv('AI_MAX_TOKENS', '2048'))
 
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 

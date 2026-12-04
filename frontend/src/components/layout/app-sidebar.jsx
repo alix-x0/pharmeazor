@@ -13,6 +13,7 @@ import {
   FileText,
   Database,
   GraduationCap,
+  Bot,
 } from "lucide-react"
 
 import { NavMain } from "@/components/layout/nav-main"
@@ -87,6 +88,17 @@ const data = {
         {
           title: "Training Chat",
           url: "/dashboard/tutor",
+        },
+      ],
+    },
+    {
+      title: "AI Chat",
+      url: "/dashboard/ai-chat",
+      icon: Bot,
+      items: [
+        {
+          title: "GPT-OSS-120B Chat",
+          url: "/dashboard/ai-chat",
         },
       ],
     },

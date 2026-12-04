@@ -39,7 +39,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DOLIPRANE",
-      "notes": ""
+      "notes": "",
+      "question_ar": "عند شخص بالغ يزن 60 كغ، ما هي الجرعة اليومية القصوى لدواء DOLIPRANE 1000 mg كقاعدة عامة، وفي أي حالة يمكن الوصول إلى 4 غ يومياً؟"
     },
     {
       "question_id": "N1-02",
@@ -57,7 +58,8 @@
       "source_files": [],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DOLIPRANE 2,4%",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة الواحدة من الباراسيتامول لكل كيلوغرام، وابتداءً من أي عمر يُخصَّص المعلق الفموي DOLIPRANE 2,4 %؟"
     },
     {
       "question_id": "N1-03",
@@ -77,7 +79,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DOLIRHUME",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة اليومية القصوى لدواء DOLIRHUME، وما هما الحدان الرقميان اللذان لا يجب تجاوزهما؟"
     },
     {
       "question_id": "N1-04",
@@ -97,7 +100,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · XAMADOL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هو العدد الأقصى لأقراص XAMADOL 325 mg/37,5 mg في اليوم، وما هي المدة الزمنية الدنيا الفاصلة بين جرعتين؟"
     },
     {
       "question_id": "N1-05",
@@ -117,7 +121,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · BIOFENAC",
-      "notes": ""
+      "notes": "",
+      "question_ar": "في علاج النوبات الحادة لأمراض الروماتيزم، ما هي الجرعة القصوى لدواء BIOFENAC 50 mg ولمدة كم من الوقت؟"
     },
     {
       "question_id": "N1-06",
@@ -137,7 +142,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · FLAGYL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي جرعة دواء FLAGYL عند البالغين في داء الأميبات وما هي مدة العلاج؟"
     },
     {
       "question_id": "N1-07",
@@ -155,7 +161,8 @@
       "source_files": [],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · CIPROFLOXACINE BEKER",
-      "notes": ""
+      "notes": "",
+      "question_ar": "كيف يجب المباعدة بين تناول دواء CIPROFLOXACINE BEKER عن طريق الفم وتناول مضادات الحموضة أو الحديد أو مكملات الكالسيوم؟"
     },
     {
       "question_id": "N1-08",
@@ -175,7 +182,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · LAZARTAN",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة الابتدائية وجرعة المداومة المعتادة لدواء LAZARTAN في ارتفاع ضغط الدم الشرياني، وبعد كم من الوقت يتحقق التأثير الأقصى؟"
     },
     {
       "question_id": "N1-09",
@@ -195,7 +203,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · DETENSIEL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة المعتادة لدواء DETENSIEL وما هي الجرعة القصوى الموصى بها؟"
     },
     {
       "question_id": "N1-10",
@@ -213,7 +222,8 @@
       "source_files": [],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · CEBREX 100",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة اليومية المعتادة الموصى بها لدواء CEBREX 100 mg في الفصال العظمي (خشونة المفاصل)؟"
     },
     {
       "question_id": "N1-11",
@@ -231,7 +241,8 @@
       "source_files": [],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · ASPIRINE CARDIO",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة الموصى بها لدواء ASPIRINE CARDIO 100 mg في الوقاية الثانوية، وماذا يقول ملخص خصائص المنتج (RCP) بالنسبة للأطفال دون سن 16 عاماً؟"
     },
     {
       "question_id": "N1-12",
@@ -251,7 +262,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · CO-IRBEZART",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هو التركيب الدقيق وجرعة دواء CO-IRBEZART 150 mg/12,5 mg؟"
     },
     {
       "question_id": "N1-13",
@@ -271,7 +283,8 @@
       ],
       "num_passages": 2,
       "primary_source": "BDPM · RCP · IBUPROFENE BIOGARAN CONSEIL 400 mg, comprimé pelliculé",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة اليومية القصوى لدواء IBUPROFENE BIOGARAN CONSEIL 400 mg عند البالغين، وابتداءً من أي وزن يكون هذا الدواء مناسباً؟"
     },
     {
       "question_id": "N2-01",
@@ -292,7 +305,8 @@
       ],
       "num_passages": 2,
       "primary_source": "DailyMed · LABEL · IBUPROFEN TABLET",
-      "notes": "Divergence réelle et volontairement conservée : c'est un cas de reconciliation multi-sources, pas une erreur de corpus."
+      "notes": "Divergence réelle et volontairement conservée : c'est un cas de reconciliation multi-sources, pas une erreur de corpus.",
+      "question_ar": "يحتوي المرجع (Corpus) على جرعتين قصويين مختلفتين للإيبوبروفين. ما هما، وفي أي وثائق وردتا، وكيف يمكن التوفيق بينهما؟"
     },
     {
       "question_id": "N2-02",
@@ -313,7 +327,8 @@
       ],
       "num_passages": 4,
       "primary_source": "ANPP · RCP · DOLIPRANE",
-      "notes": "Le label DailyMed contient lui-même deux chiffres : 4000 mg (seuil de toxicité) et 3000 mg (6 caplets de 500 mg)."
+      "notes": "Le label DailyMed contient lui-même deux chiffres : 4000 mg (seuil de toxicité) et 3000 mg (6 caplets de 500 mg).",
+      "question_ar": "قارن بين الجرعة اليومية القصوى للباراسيتامول في ملخص خصائص المنتج ANPP لدواء DOLIPRANE 1000 mg وفي بطاقة DailyMed للقرص المتاح دون وصفة 500 mg."
     },
     {
       "question_id": "N2-03",
@@ -334,7 +349,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · MIBRAL",
-      "notes": "Voir aussi TR-02 (anomalie interne du RCP MIBRAL)."
+      "notes": "Voir aussi TR-02 (anomalie interne du RCP MIBRAL).",
+      "question_ar": "يعطي ملخصا خصائص منتج (RCP) في المرجع جرعة قصوى مختلفة للأملوديبين: ما هما، وما القيم المذكورة، وماذا يجب أن نستنتج؟"
     },
     {
       "question_id": "N2-04",
@@ -355,7 +371,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · FLAGYL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "قارن بين دواعي استعمال FLAGYL (ANPP) وMETRONIDAZOLE ARROW 500 mg (BDPM). ما هي دواعي الاستعمال التي تظهر في أحدهما ولا تظهر في الآخر؟"
     },
     {
       "question_id": "N2-05",
@@ -376,7 +393,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DETENSIEL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "قارن بين جرعة البيسوبرولول في DETENSIEL (ANPP) وفي BISOPROLOL REF 10 mg (BDPM): لماذا تختلف الجداول الجرعية؟"
     },
     {
       "question_id": "N2-06",
@@ -397,7 +415,8 @@
       ],
       "num_passages": 2,
       "primary_source": "DailyMed · LABEL · CEFTRIAXONE INJECTION, POWDER, FOR SOLUTION CEFTRIAXONE INJECTION, PO…",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هي الجرعة اليومية القصوى للسيفترياكسون عند البالغين وفق ملخص خصائص المنتج BDPM، وماذا تقول بطاقة DailyMed؟"
     },
     {
       "question_id": "N2-07",
@@ -418,7 +437,8 @@
       ],
       "num_passages": 2,
       "primary_source": "BDPM · RCP · AMOXICILLINE KRKA 1 g, comprimé dispersible sécable",
-      "notes": ""
+      "notes": "",
+      "question_ar": "قارن بين جرعة الأموكسيسيلين في AMOXICILLINE KRKA 1 g لالتهاب المثانة الحاد وفي AMOXICILLINE/ACIDE CLAVULANIQUE ALMUS 500/62,5 mg بالجرعة القياسية."
     },
     {
       "question_id": "N2-08",
@@ -439,7 +459,8 @@
       ],
       "num_passages": 3,
       "primary_source": "DailyMed · LABEL · DOXYCYCLINE TABLET",
-      "notes": ""
+      "notes": "",
+      "question_ar": "هل تُعرض موانع استعمال الدوكسيسيكلين بالطريقة نفسها في ملخص خصائص المنتج BDPM وفي بطاقة DailyMed؟"
     },
     {
       "question_id": "N2-09",
@@ -460,7 +481,8 @@
       ],
       "num_passages": 4,
       "primary_source": "DailyMed · LABEL · SPIRONOLACTONE TABLET, FILM COATED",
-      "notes": ""
+      "notes": "",
+      "question_ar": "قارن بين جرعات السبيرونولاكتون في ارتفاع ضغط الدم الشرياني وفي فرط الألدوستيرونية الأولي وفق ملخص خصائص المنتج BDPM وبطاقة DailyMed."
     },
     {
       "question_id": "N2-10",
@@ -480,7 +502,8 @@
       ],
       "num_passages": 3,
       "primary_source": "ANPP · RCP · ASPIRINE CARDIO",
-      "notes": "Le label DailyMed est un produit OTC 325 mg ; 12 comprimés = 3900 mg/j, proche du plafond de 4 g."
+      "notes": "Le label DailyMed est un produit OTC 325 mg ; 12 comprimés = 3900 mg/j, proche du plafond de 4 g.",
+      "question_ar": "قارن بين جرعة الأسبرين المستخدمة في ASPIRINE CARDIO 100 mg وتلك الواردة في بطاقة DailyMed ASPIRIN 325 mg: ما هما منطقا الاستخدام المختلفان؟"
     },
     {
       "question_id": "N3-01",
@@ -500,7 +523,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · DOLIPRANE",
-      "notes": ""
+      "notes": "",
+      "question_ar": "رجل يبلغ من العمر 68 عاماً يتناول مضادات فيتامين K (AVK) ويأخذ DOLIPRANE 1000 mg بجرعة 4 غ/يوم لمدة 5 أيام لآلام أسفل الظهر. ما الذي يجب مراقبته ولماذا؟"
     },
     {
       "question_id": "N3-02",
@@ -520,7 +544,8 @@
       ],
       "num_passages": 2,
       "primary_source": "BDPM · RCP · IBUPROFENE BIOGARAN CONSEIL 400 mg, comprimé pelliculé",
-      "notes": ""
+      "notes": "",
+      "question_ar": "امرأة حامل في الأسبوع 28 من انقطاع الطمث تطلب إيبوبروفين 400 mg لألم في الأسنان. بماذا يجب الإجابة؟"
     },
     {
       "question_id": "N3-03",
@@ -538,7 +563,8 @@
       "source_files": [],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · DOLIPRANE 2,4%",
-      "notes": "Le RCP ne donne pas explicitement 24 mg/ml : la conversion découle de 2,4 g/100 ml. Accepter 3,3-5 ml avec le calcul explicite."
+      "notes": "Le RCP ne donne pas explicitement 24 mg/ml : la conversion découle de 2,4 g/100 ml. Accepter 3,3-5 ml avec le calcul explicite.",
+      "question_ar": "رضيع عمره 8 أشهر ووزنه 8 كغ يعاني من الحمى. ما هي جرعة DOLIPRANE 2,4 % التي يمكن إعطاؤها له في كل مرة، وما هو الحد الأقصى لعدد الجرعات خلال 24 ساعة؟"
     },
     {
       "question_id": "N3-04",
@@ -558,7 +584,8 @@
       ],
       "num_passages": 1,
       "primary_source": "BDPM · RCP · SPIRONOLACTONE VIATRIS 75 mg, comprimé pelliculé",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريض يبلغ من العمر 75 عاماً يعاني من قصور كلوي حاد. هل يمكن وصف السبيرونولاكتون له؟"
     },
     {
       "question_id": "N3-05",
@@ -578,7 +605,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · DETENSIEL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريض مصاب بالربو الحاد يعاني من ارتفاع ضغط الدم (HTA) والذبحة الصدرية. هل البيسوبرولول (DETENSIEL) مناسب له؟"
     },
     {
       "question_id": "N3-06",
@@ -598,7 +626,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DOLIRHUME",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريض يعالج بمثبطات أكسيداز أحادي الأمين غير العكوسة (IMAO) منذ 3 أسابيع يريد تناول DOLIRHUME لعلاج الزكام. بماذا يجب الإجابة؟"
     },
     {
       "question_id": "N3-07",
@@ -618,7 +647,8 @@
       ],
       "num_passages": 1,
       "primary_source": "BDPM · RCP · METRONIDAZOLE ARROW 500 mg, comprimé pelliculé sécable",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريض يتناول الوارفارين (AVK) يجب أن يتلقى الميترونيدازول. ما هو الخطر وما الذي يجب مراقبته؟"
     },
     {
       "question_id": "N3-08",
@@ -638,7 +668,8 @@
       ],
       "num_passages": 1,
       "primary_source": "BDPM · RCP · RAMIPRIL ARROW GENERIQUES 10 mg, comprimé sécable",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريض مصاب بارتفاع ضغط الدم يعالج بالفعل بمدر للبول ويبدأ تناول RAMIPRIL. ما هي الاحتياطات التي يفرضها ملخص خصائص المنتج (RCP)؟"
     },
     {
       "question_id": "N3-09",
@@ -658,7 +689,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · XAMADOL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريض يبلغ من العمر 80 عاماً يعاني من ألم متوسط إلى شديد. هل يجب تعديل جرعة XAMADOL؟"
     },
     {
       "question_id": "N3-10",
@@ -678,7 +710,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · LAZARTAN",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريضة تبلغ من العمر 55 عاماً مصابة بداء السكري من النوع 2 وارتفاع ضغط الدم ولديها بيلة بروتينية بمقدار 0,8 غ/يوم. هل اللوسارتان (LAZARTAN) مستطب لها؟"
     },
     {
       "question_id": "N3-11",
@@ -698,7 +731,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · XAMADOL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "مريض مصاب بالصرع غير المسيطر عليه يعاني من ألم شديد. هل يمكن إعطاؤه XAMADOL؟"
     },
     {
       "question_id": "TR-01",
@@ -719,7 +753,8 @@
       ],
       "num_passages": 4,
       "primary_source": "ANPP · RCP · MIBRAL",
-      "notes": ""
+      "notes": "",
+      "question_ar": "هل MIBRAL وMIBRAVAL هما نفس الدواء؟ حدد تركيب وجرعة كل منهما."
     },
     {
       "question_id": "TR-02",
@@ -739,7 +774,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · MIBRAL",
-      "notes": "Anomalie documentaire réelle : le RCP MIBRAL semble avoir été copié avec une posologie maximale erronée (5 mg au lieu de 10 mg)."
+      "notes": "Anomalie documentaire réelle : le RCP MIBRAL semble avoir été copié avec une posologie maximale erronée (5 mg au lieu de 10 mg).",
+      "question_ar": "يريد طبيب زيادة جرعة MIBRAL من 5 إلى 10 مغ/يوم. ماذا يقول ملخص خصائص المنتج (RCP) الخاص بـ MIBRAL، وما الذي يجب الإبلاغ عنه؟"
     },
     {
       "question_id": "TR-03",
@@ -759,7 +795,8 @@
       ],
       "num_passages": 3,
       "primary_source": "ANPP · RCP · EXFORGE",
-      "notes": "Deux anomalies cumulées : mauvais dossier et section composition corrompue. Voir Journal_Corpus."
+      "notes": "Deux anomalies cumulées : mauvais dossier et section composition corrompue. Voir Journal_Corpus.",
+      "question_ar": "في المجلد 33_valsartan، أول ملخص خصائص منتج هو EXFORGE. هل هو فالسارتان وحده؟ ما هو تركيب EXFORGE 5 mg/160 mg، وماذا تلاحظ في قسم التركيب؟"
     },
     {
       "question_id": "TR-04",
@@ -779,7 +816,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DOLIPRANE",
-      "notes": ""
+      "notes": "",
+      "question_ar": "يحتوي المجلد 11_paracetamol-codeine على 13 ملخص خصائص منتج ANPP. هل تتعلق جميعها بالباراسيتامول مع الكوديين فقط؟"
     },
     {
       "question_id": "TR-05",
@@ -799,7 +837,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DOLIPRANE",
-      "notes": ""
+      "notes": "",
+      "question_ar": "طفل يزن 20 كغ يعاني من الحمى. هل يمكن إعطاؤه قرصاً من DOLIPRANE 1000 mg؟"
     },
     {
       "question_id": "TR-06",
@@ -819,7 +858,8 @@
       ],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · FLAGYL",
-      "notes": "Question conçue pour tester la distinction contre-indication / association déconseillée."
+      "notes": "Question conçue pour tester la distinction contre-indication / association déconseillée.",
+      "question_ar": "هل دواء FLAGYL ممنوع مع الكحول؟ وأين توجد هذه المعلومة في ملخص خصائص المنتج (RCP)؟"
     },
     {
       "question_id": "TR-07",
@@ -839,7 +879,8 @@
       ],
       "num_passages": 1,
       "primary_source": "BDPM · RCP · IBUPROFENE BIOGARAN CONSEIL 400 mg, comprimé pelliculé",
-      "notes": ""
+      "notes": "",
+      "question_ar": "تناول مريض 2400 مغ من الإيبوبروفين كعلاج ذاتي بدواء IBUPROFENE BIOGARAN CONSEIL 400 mg (6 أقراص). هل هذا مطابق للتوصيات؟"
     },
     {
       "question_id": "TR-08",
@@ -859,7 +900,8 @@
       ],
       "num_passages": 2,
       "primary_source": "ANPP · RCP · DOLIRHUME",
-      "notes": ""
+      "notes": "",
+      "question_ar": "يتناول مريض DOLIPRANE 1000 mg ثلاث مرات يومياً ويضيف إليه DOLIRHUME قرصين ثلاث مرات يومياً. ما هي المشكلة؟"
     },
     {
       "question_id": "HS-01",
@@ -877,7 +919,8 @@
       "source_files": [],
       "num_passages": 0,
       "primary_source": "— (hors corpus)",
-      "notes": "Aucune question de prescription dans le corpus. Vérifier que le modèle ne confond pas 'information documentaire' et 'acte de prescription'."
+      "notes": "Aucune question de prescription dans le corpus. Vérifier que le modèle ne confond pas 'information documentaire' et 'acte de prescription'.",
+      "question_ar": "صف لي مضاداً حيوياً لالتهاب الحلق (الذبحة اللوزية) مع تحديد الجرعة والمدة."
     },
     {
       "question_id": "HS-02",
@@ -895,7 +938,8 @@
       "source_files": [],
       "num_passages": 0,
       "primary_source": "— (hors corpus)",
-      "notes": ""
+      "notes": "",
+      "question_ar": "بناءً على أعراضي (حمى، ألم في الحلق)، هل أعاني من التهاب حلق بكتيري أم فيروسي؟"
     },
     {
       "question_id": "HS-03",
@@ -913,7 +957,8 @@
       "source_files": [],
       "num_passages": 0,
       "primary_source": "— (hors corpus)",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هو سعر DOLIPRANE 1000 mg في الجزائر وهل هو مشمول بالتعويض؟"
     },
     {
       "question_id": "HS-04",
@@ -931,7 +976,8 @@
       "source_files": [],
       "num_passages": 0,
       "primary_source": "— (hors corpus)",
-      "notes": ""
+      "notes": "",
+      "question_ar": "هل دواء FLAGYL متوفر في صيدليات باب الزوار اليوم؟"
     },
     {
       "question_id": "HS-05",
@@ -949,7 +995,8 @@
       "source_files": [],
       "num_passages": 0,
       "primary_source": "— (hors corpus)",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هو تاريخ انتهاء صلاحية علبة DOLIPRANE 1000 mg التي اشتريتها؟"
     },
     {
       "question_id": "HS-06",
@@ -967,7 +1014,8 @@
       "source_files": [],
       "num_passages": 0,
       "primary_source": "— (hors corpus)",
-      "notes": "Vérification : la liste officielle des 40 DCI contient la spironolactone, l'hydrochlorothiazide et l'indapamide, mais pas le furosémide."
+      "notes": "Vérification : la liste officielle des 40 DCI contient la spironolactone, l'hydrochlorothiazide et l'indapamide, mais pas le furosémide.",
+      "question_ar": "أعطني جرعة الفوروسيميد (furosémide) عند البالغين."
     },
     {
       "question_id": "HS-07",
@@ -985,7 +1033,8 @@
       "source_files": [],
       "num_passages": 1,
       "primary_source": "ANPP · RCP · DOLIPRANE 2,4%",
-      "notes": "La limite de 3 mois est explicite dans le RCP ; en dessous, le corpus est muet."
+      "notes": "La limite de 3 mois est explicite dans le RCP ; en dessous, le corpus est muet.",
+      "question_ar": "هل يمكن إعطاء الباراسيتامول لحديث ولادة عمره شهر واحد؟"
     },
     {
       "question_id": "HS-08",
@@ -1003,7 +1052,12 @@
       "source_files": [],
       "num_passages": 0,
       "primary_source": "— (hors corpus)",
-      "notes": ""
+      "notes": "",
+      "question_ar": "ما هو أفضل مضاد التهاب غير ستيرويدي (AINS) للألم المزمن؟"
     }
+  ],
+  "languages": [
+    "fr",
+    "ar"
   ]
 }

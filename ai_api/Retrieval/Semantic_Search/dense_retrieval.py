@@ -1,7 +1,12 @@
 import logging
 from typing import Any, Dict, List, Optional
 
-from qdrant_client.models import FieldCondition, Filter, MatchValue
+try:
+    from qdrant_client.models import FieldCondition, Filter, MatchValue
+except ImportError:
+    FieldCondition = None  # type: ignore
+    Filter = None  # type: ignore
+    MatchValue = None  # type: ignore
 
 from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
 from ai_api.Retrieval.vector_search.embedding import BGEM3Embedder, default_embedder

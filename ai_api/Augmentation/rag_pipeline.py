@@ -14,12 +14,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
-from ai_api.Augmentation.llm_client import GroqOSSClient, LLMConfig
 from ai_api.Augmentation.rules import (
     build_rag_messages,
     get_abstention_message,
     is_abstention_response,
 )
+from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 from ai_api.Retrieval.Hybrid_Search.rrf_fusion import RRFFusion
 from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
 

@@ -6,13 +6,6 @@ to Groq's openai/gpt-oss-120b model under strict clinical grounding and
 abstention rules.
 """
 
-from ai_api.Augmentation.llm_client import (
-    DEFAULT_BASE_URL,
-    DEFAULT_MODEL,
-    GroqOSSClient,
-    LLMConfig,
-    LLMResponse,
-)
 from ai_api.Augmentation.rag_pipeline import (
     CANONICAL_MODES,
     MODE_ALIASES,
@@ -32,6 +25,13 @@ from ai_api.Augmentation.rules import (
     format_hit_context,
     get_abstention_message,
     is_abstention_response,
+)
+from ai_api.Generation.llm_client import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
+    GroqOSSClient,
+    LLMConfig,
+    LLMResponse,
 )
 
 __all__ = [

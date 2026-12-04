@@ -1,5 +1,5 @@
 """
-LLM client connecting Augmentation RAG to Groq's openai/gpt-oss-120b model.
+LLM client in Generation connecting Pharmeazor to Groq's openai/gpt-oss-120b model.
 """
 
 from __future__ import annotations
@@ -22,10 +22,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 
-_AUGMENTATION_DIR = Path(__file__).resolve().parent
+_GENERATION_DIR = Path(__file__).resolve().parent
 _DEFAULT_ENV_PATHS: tuple[Path, ...] = (
-    _AUGMENTATION_DIR.parents[0] / ".env",  # pharmeazor/ai_api/.env
-    _AUGMENTATION_DIR.parents[1] / ".env",  # pharmeazor/.env
+    _GENERATION_DIR.parents[0] / ".env",  # pharmeazor/ai_api/.env
+    _GENERATION_DIR.parents[1] / ".env",  # pharmeazor/.env
 )
 
 

@@ -1,5 +1,5 @@
 """
-Tests for ai_api.Augmentation.llm_client — Groq gpt-oss-120b config and calls.
+Tests for ai_api.Generation.llm_client — Groq gpt-oss-120b config and calls.
 """
 
 import os
@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 from openai import OpenAIError
 
-from ai_api.Augmentation.llm_client import (
+from ai_api.Generation.llm_client import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
     GroqOSSClient,

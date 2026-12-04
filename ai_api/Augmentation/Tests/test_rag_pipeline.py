@@ -7,12 +7,12 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from ai_api.Augmentation.llm_client import GroqOSSClient, LLMConfig
 from ai_api.Augmentation.rag_pipeline import (
     AugmentedRAG,
     RAGAnswer,
     normalize_mode,
 )
+from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 from ai_api.Retrieval.Keyword_Search.bm25_retrieval import BM25Retriever
 from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
 from ai_api.Retrieval.vector_search.chunking import DrugChunk

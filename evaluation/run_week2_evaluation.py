@@ -39,15 +39,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai_api.Augmentation.knowledge_graph.graph_builder import (
+from ai_api.Retrieval.knowledge_graph.graph_builder import (
     DEFAULT_GRAPH_PATH,
     GraphBuilder,
     build_knowledge_graph,
     load_knowledge_graph,
 )
-from ai_api.Augmentation.knowledge_graph.graph_retriever import GraphRetriever
-from ai_api.Retrieval.chunking import DEFAULT_DATA_DIR, DrugChunk, chunk_corpus
-from ai_api.Retrieval.embedding import BGEM3Embedder, EmbeddingConfig
+from ai_api.Retrieval.knowledge_graph.graph_retriever import GraphRetriever
+from ai_api.Retrieval.vector_search.chunking import DEFAULT_DATA_DIR, DrugChunk, chunk_corpus
+from ai_api.Retrieval.vector_search.embedding import BGEM3Embedder, EmbeddingConfig
 
 QUESTIONS_PATH = PROJECT_ROOT / "data" / "docs" / "questions_50_clinique.json"
 LLM_RESPONSES_PATH = PROJECT_ROOT / "LLM_responses" / "raw_responses.jsonl"
@@ -237,10 +237,15 @@ def build_or_load_kg() -> GraphBuilder:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Pharmeazor Week 2 Evaluation (50 questions)")
+    parser.add_argument("--lang", type=str, choices=["fr", "ar"], default="fr", help="Query language: fr or ar (default: fr)")
     parser.add_argument("--model", type=str, default=DEFAULT_MODEL_NAME, help="Embedding model (default: BAAI/bge-m3)")
     parser.add_argument("--batch-size", type=int, default=64, help="Batch size for semantic encoding")
     parser.add_argument("--skip-semantic", action="store_true", help="Skip semantic & hybrid retrieval (fast CPU mode)")
     args = parser.parse_args()
+
+    q_field = "question_ar" if args.lang == "ar" else "question"
+    out_json_path = OUT_JSON_PATH if args.lang == "fr" else PROJECT_ROOT / "evaluation" / "week2_results_ar.json"
+    out_md_path = OUT_MD_PATH if args.lang == "fr" else PROJECT_ROOT / "evaluation" / "week2_report_ar.md"
 
     t_start = time.time()
     dataset = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
@@ -264,7 +269,7 @@ def main() -> None:
     q_embeddings: Optional[np.ndarray] = None
     if not args.skip_semantic:
         chunk_embeddings = build_or_load_embeddings(chunks, args.model, args.batch_size)
-        q_embeddings = encode_queries(args.model, [q["question"] for q in questions], batch_size=32)
+        q_embeddings = encode_queries(args.model, [q.get(q_field) or q["question"] for q in questions], batch_size=32)
 
     # 4. Build/load Knowledge Graph & GraphRetriever
     kg_builder = build_or_load_kg()
@@ -275,7 +280,7 @@ def main() -> None:
 
     for idx, q in enumerate(questions):
         qid = q["question_id"]
-        query_str = q["question"]
+        query_str = q.get(q_field) or q["question"]
         expected_sources: List[str] = q.get("source_files", [])
         in_corpus_sources = [s for s in expected_sources if (DEFAULT_DATA_DIR / s).exists()]
         has_gt = len(expected_sources) > 0
@@ -426,18 +431,19 @@ def main() -> None:
         "by_bloc": by_bloc,
         "llm_only": llm_summary,
         "corpus_chunks": len(chunks),
+        "language": args.lang,
         "semantic_model": None if args.skip_semantic else args.model,
         "elapsed_seconds": round(time.time() - t_start, 2),
     }
 
-    OUT_JSON_PATH.write_text(
+    out_json_path.write_text(
         json.dumps({"summary": summary, "results": results_per_question}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
     sem_label = f"`{args.model}`" if not args.skip_semantic else "Ignoré (`--skip-semantic`)"
     lines: List[str] = [
-        "# Évaluation Semaine 2 — Pharmeazor (50 questions cliniques)",
+        f"# Évaluation Semaine 2 — Pharmeazor (50 questions cliniques, lang={args.lang})",
         "",
         f"- **Corpus indexé :** `data/outputs_data` ({len(chunks):,} chunks)",
         f"- **Modèle sémantique :** {sem_label}",
@@ -500,8 +506,8 @@ def main() -> None:
             f"{r['graph']['status']} | {lat} (0 cit.) |"
         )
 
-    OUT_MD_PATH.write_text("\n".join(lines), encoding="utf-8")
-    print(f"[Done] Saved {OUT_JSON_PATH} and {OUT_MD_PATH} in {summary['elapsed_seconds']}s")
+    out_md_path.write_text("\n".join(lines), encoding="utf-8")
+    print(f"[Done] Saved {out_json_path} and {out_md_path} in {summary['elapsed_seconds']}s")
 
 
 if __name__ == "__main__":

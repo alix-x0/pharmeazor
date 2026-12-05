@@ -45,6 +45,7 @@ from ai_api.Retrieval.vector_search.embedding import (
 from ai_api.Retrieval.vector_search.vector_store import (
     QdrantConfig,
     QdrantVectorStore,
+    chunk_id_to_uuid,
     default_store,
 )
 
@@ -163,6 +164,7 @@ class DrugRAGPipeline:
         recreate_collection: bool = False,
         persist_bm25: bool = False,
         index_bm25: bool = True,
+        resume: bool = False,
     ) -> IndexingStats:
         """
         Encodes `DrugChunk` objects with BGE-M3 dense embeddings, upserts them into Qdrant,
@@ -175,6 +177,11 @@ class DrugRAGPipeline:
             collection_name=target,
             force_recreate=recreate_collection,
         )
+
+        existing_ids: set[str] = set()
+        if resume and not recreate_collection:
+            existing_ids = self.vector_store.get_existing_point_ids(collection_name=target)
+            logger.info("Resume mode enabled: found %d existing points in Qdrant; skipping them.", len(existing_ids))
 
         stats = IndexingStats(collection_name=target)
         chunk_buffer: List[DrugChunk] = []
@@ -217,11 +224,14 @@ class DrugRAGPipeline:
                 stats.failed_chunks += len(points)
 
         for chunk in chunks:
-            chunk_buffer.append(chunk)
             if index_bm25:
                 all_chunks.append(chunk)
             stats.total_chunks_processed += 1
 
+            if existing_ids and chunk_id_to_uuid(chunk.chunk_id) in existing_ids:
+                continue
+
+            chunk_buffer.append(chunk)
             if len(chunk_buffer) >= batch_size:
                 flush_buffer(chunk_buffer)
                 chunk_buffer = []
@@ -251,6 +261,7 @@ class DrugRAGPipeline:
         recreate_collection: bool = False,
         persist_bm25: bool = True,
         index_bm25: bool = True,
+        resume: bool = False,
     ) -> IndexingStats:
         """Walks `data/outputs_data` using `chunk_corpus()` and indexes into Qdrant + BM25."""
         logger.info(
@@ -273,6 +284,7 @@ class DrugRAGPipeline:
             recreate_collection=recreate_collection,
             persist_bm25=persist_bm25,
             index_bm25=index_bm25,
+            resume=resume,
         )
 
     def index_file(
@@ -474,6 +486,7 @@ def _run_cli() -> None:
     index_parser.add_argument("--max-docs", type=int, default=None, help="Limit number of documents to index")
     index_parser.add_argument("--batch-size", type=int, default=32, help="Batch size for embedding and upsert")
     index_parser.add_argument("--recreate", action="store_true", help="Recreate Qdrant collection before indexing")
+    index_parser.add_argument("--resume", action="store_true", help="Skip chunks already indexed in Qdrant")
     index_parser.add_argument("--path", type=str, default=None, help="Local disk storage path for Qdrant")
     index_parser.add_argument("--url", type=str, default=None, help="Qdrant server URL (e.g. http://127.0.0.1:6333)")
     index_parser.add_argument("--bm25-path", type=str, default=None, help="Directory to persist the BM25 index")
@@ -523,6 +536,7 @@ def _run_cli() -> None:
             recreate_collection=args.recreate,
             persist_bm25=not args.skip_bm25,
             index_bm25=not args.skip_bm25,
+            resume=args.resume,
         )
         print("Indexing completed successfully:")
         print(json.dumps(stats.to_dict(), indent=2))

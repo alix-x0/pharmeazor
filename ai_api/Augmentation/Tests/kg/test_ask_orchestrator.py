@@ -169,6 +169,21 @@ class TestAskOrchestrator(unittest.TestCase):
         self.assertIn("CONFLITS DE CHAÎNES :", prompt)
         self.assertIn("DOLIPRANE -[CONTAINS_ACTIVE_INGREDIENT]-> PARACÉTAMOL", prompt)
 
+    def test_resolve_entities_prefers_exact_match_over_contains_variants(self):
+        session = MagicMock()
+        session.run.return_value = [
+            {"id": "drug_doliprane", "name": "DOLIPRANE", "entity_type": "DRUG", "matched_keyword": "doliprane"},
+            {"id": "drug_codoliprane", "name": "CODOLIPRANE", "entity_type": "DRUG", "matched_keyword": "doliprane"},
+            {"id": "drug_doliprane_1000", "name": "DOLIPRANE 1000 MG", "entity_type": "DRUG", "matched_keyword": "doliprane"},
+        ]
+        driver = MagicMock()
+        driver.session.return_value.__enter__.return_value = session
+
+        entities = _resolve_entities(driver, ["doliprane"])
+
+        self.assertEqual(len(entities), 1)
+        self.assertEqual(entities[0]["id"], "drug_doliprane")
+
 
 if __name__ == "__main__":
     unittest.main()

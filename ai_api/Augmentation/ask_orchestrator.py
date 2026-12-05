@@ -19,6 +19,7 @@ except ImportError:  # pragma: no cover - optional when running without Neo4j dr
     GraphDatabase = None  # type: ignore[assignment]
 
 from ai_api.Augmentation.inference_rules import apply_rules
+from ai_api.Augmentation.rules import apply_numeric_verification
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
 if load_dotenv is not None:
@@ -309,6 +310,24 @@ async def ask_question(question: str) -> dict:
         chains = decision.get("chains", [])
         chain_conflicts = decision.get("chain_conflicts", [])
 
+        answer_text = parsed.get("answer", raw_answer)
+        abstained = decision["abstained"] or parsed.get("abstained", False)
+        evidence_items = list(decision["kept"]) + [
+            hop for chain in chains for hop in chain.get("hops", [])
+        ]
+        numeric_verification = (
+            apply_numeric_verification(answer_text, evidence_items)
+            if not abstained
+            else {
+                "answer": answer_text,
+                "verified": True,
+                "blocked": False,
+                "unverified_claims": [],
+                "matched_claims": [],
+            }
+        )
+        answer_text = numeric_verification["answer"]
+
         sources = sorted({
             *(
                 f.get("source_doc")
@@ -330,16 +349,17 @@ async def ask_question(question: str) -> dict:
         ]
 
         return {
-            "answer":          parsed.get("answer", raw_answer),
-            "sources":         sources,
-            "facts_used":      decision["kept"],
-            "chains":          chains,
-            "graph_path":      graph_path,
-            "rules_applied":   decision["rules_applied"],
-            "conflicts":       decision["conflicts"],
-            "chain_conflicts": chain_conflicts,
-            "abstained":       decision["abstained"] or parsed.get("abstained", False),
-            "reason":          decision["reason"],
+            "answer":               answer_text,
+            "sources":              sources,
+            "facts_used":           decision["kept"],
+            "chains":               chains,
+            "graph_path":           graph_path,
+            "rules_applied":        decision["rules_applied"],
+            "conflicts":            decision["conflicts"],
+            "chain_conflicts":      chain_conflicts,
+            "numeric_verification": numeric_verification,
+            "abstained":            abstained,
+            "reason":               decision["reason"],
             "entities_found":  entities,
             "keywords":        keywords,
             "trace": {

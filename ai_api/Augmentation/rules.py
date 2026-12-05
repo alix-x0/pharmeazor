@@ -5,8 +5,9 @@ AI behavioral, safety, and grounding rules for Pharmeazor Augmentation & RAG.
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
+from ai_api.Augmentation.inference_rules import normalize_source_authority
 from ai_api.Retrieval.base import SearchHit
 
 DEFAULT_SYSTEM_HEADER = (
@@ -126,6 +127,261 @@ def build_system_prompt(extra_rules: Optional[Sequence[str]] = None) -> str:
     return f"{DEFAULT_SYSTEM_HEADER}\n\nMANDATORY RULES:\n{numbered_rules}"
 
 
+_CITATION_MARKER_RE = re.compile(r"\[Source\s+\d+\]", re.IGNORECASE)
+_NUMERIC_CLAIM_RE = re.compile(
+    r"(?<![A-Za-zÀ-ÿ0-9_])"
+    r"(\d+(?:[.,]\d+)?)"
+    r"(?:\s*(%|mg|g|µg|mcg|kg|ml|l|ui|h|heures?|j|jours?|ans?|mois|semaines?)(?:/(?:j|jour|kg|h))?)?"
+    r"(?![A-Za-zÀ-ÿ0-9_])",
+    re.IGNORECASE,
+)
+
+
+def _normalize_numeric_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace(",", ".").lower()).strip()
+
+
+def _extract_numeric_claims(text: str) -> List[str]:
+    """Extract numeric values (with optional units) while ignoring [Source N] citations."""
+    cleaned = _CITATION_MARKER_RE.sub(" ", text or "")
+    claims: List[str] = []
+    seen: set[str] = set()
+    for match in _NUMERIC_CLAIM_RE.finditer(cleaned):
+        raw = " ".join(match.group(0).split())
+        key = _normalize_numeric_text(raw)
+        if key and key not in seen:
+            seen.add(key)
+            claims.append(raw)
+    return claims
+
+
+def _evidence_to_texts(evidence: Sequence[Any]) -> List[str]:
+    texts: List[str] = []
+    for item in evidence:
+        if isinstance(item, str):
+            texts.append(item)
+        elif isinstance(item, SearchHit):
+            texts.append(item.content or "")
+            if item.header:
+                texts.append(item.header)
+        elif isinstance(item, dict):
+            for field in ("content", "description", "object", "subject", "summary"):
+                val = item.get(field)
+                if isinstance(val, str) and val.strip():
+                    texts.append(val)
+    return texts
+
+
+def verify_numeric_claims(answer: str, evidence: Sequence[Any]) -> Dict[str, Any]:
+    """
+    Deterministically verify that every numeric claim in `answer` appears verbatim
+    (modulo whitespace and decimal comma/dot) in the provided evidence passages.
+    """
+    claims = _extract_numeric_claims(answer)
+    if not claims:
+        return {
+            "verified": True,
+            "claims": [],
+            "matched": [],
+            "unverified": [],
+        }
+
+    evidence_texts = _evidence_to_texts(evidence)
+    combined_raw = "\n".join(evidence_texts).lower()
+    combined_norm = _normalize_numeric_text(combined_raw)
+    combined_compact = combined_norm.replace(" ", "")
+
+    matched: List[str] = []
+    unverified: List[str] = []
+
+    for claim in claims:
+        claim_lower = " ".join(claim.lower().split())
+        claim_norm = _normalize_numeric_text(claim)
+        claim_compact = claim_norm.replace(" ", "")
+
+        if (
+            claim_lower in combined_raw
+            or claim_norm in combined_norm
+            or claim_compact in combined_compact
+        ):
+            matched.append(claim)
+        else:
+            unverified.append(claim)
+
+    return {
+        "verified": len(unverified) == 0,
+        "claims": claims,
+        "matched": matched,
+        "unverified": unverified,
+    }
+
+
+def apply_numeric_verification(
+    answer: str,
+    evidence: Sequence[Any],
+    *,
+    language: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Block and flag any answer containing numeric claims absent from the cited evidence.
+    """
+    check = verify_numeric_claims(answer, evidence)
+    if check["verified"]:
+        return {
+            "answer": answer,
+            "verified": True,
+            "blocked": False,
+            "unverified_claims": [],
+            "matched_claims": check["matched"],
+        }
+
+    lang = language or detect_language(answer)
+    flagged = ", ".join(check["unverified"])
+    if lang == "fr":
+        blocked_answer = (
+            "Vérification numérique échouée : les valeurs suivantes ne figurent pas "
+            f"dans les passages cités et ont été bloquées ({flagged}). "
+            "Veuillez consulter directement la notice officielle."
+        )
+    elif lang == "ar":
+        blocked_answer = (
+            "فشل التحقق الرقمي: القيم التالية غير موجودة في المقاطع المستشهد بها "
+            f"وقد تم حجبها ({flagged}). يُرجى مراجعة النشرة الرسمية مباشرة."
+        )
+    else:
+        blocked_answer = (
+            "Numeric verification failed: the following values were not found in the "
+            f"cited passages and have been blocked ({flagged}). "
+            "Please consult the official monograph directly."
+        )
+
+    return {
+        "answer": blocked_answer,
+        "original_answer": answer,
+        "verified": False,
+        "blocked": True,
+        "unverified_claims": check["unverified"],
+        "matched_claims": check["matched"],
+    }
+
+
+def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
+    """
+    Rank retrieved SearchHits by source authority (CDC §3), filter out unofficial
+    sources, and detect cross-source numeric disagreements per product/section.
+    """
+    rules_applied: List[str] = []
+    ranked_entries: List[tuple[tuple[int, int, float], SearchHit, Dict[str, Any]]] = []
+    dropped_hits: List[SearchHit] = []
+
+    for hit in hits:
+        md = hit.metadata or {}
+        raw_source = md.get("source") or "Unknown"
+        auth_input = md.get("source_authority") or raw_source
+        rank, auth_label = normalize_source_authority(auth_input)
+
+        if rank >= 5 and auth_label == "NON_OFFICIEL":
+            dropped_hits.append(hit)
+            continue
+
+        info = {
+            "rank": rank,
+            "authority": auth_label,
+            "source": str(raw_source),
+        }
+        ranked_entries.append(((rank, hit.rank, -hit.score), hit, info))
+
+    ranked_entries.sort(key=lambda item: item[0])
+    ranked_hits = [item[1] for item in ranked_entries]
+    hit_authorities = {item[1].chunk_id: item[2] for item in ranked_entries}
+
+    rules_applied.append(
+        f"RAG_R1_authority: kept {len(ranked_hits)} hit(s), dropped {len(dropped_hits)} unofficial hit(s)"
+    )
+
+    # Cross-source conflict detection on numeric values per (product, section)
+    grouped: Dict[tuple[str, str], List[tuple[SearchHit, Dict[str, Any], List[str]]]] = {}
+    for hit in ranked_hits:
+        md = hit.metadata or {}
+        product = str(md.get("dci") or md.get("brand") or "").strip()
+        if not product:
+            continue
+        section = str(hit.section_category or md.get("section_category") or "other").strip().lower()
+        claims = [_normalize_numeric_text(c) for c in _extract_numeric_claims(hit.content or "")]
+        if not claims:
+            continue
+        grouped.setdefault((product.casefold(), section), []).append(
+            (hit, hit_authorities[hit.chunk_id], claims)
+        )
+
+    conflicts: List[Dict[str, Any]] = []
+    for (_, section), items in grouped.items():
+        by_source: Dict[str, Dict[str, Any]] = {}
+        all_values: set[str] = set()
+        for hit, auth_info, claims in items:
+            src_key = auth_info["source"].strip().casefold()
+            entry = by_source.setdefault(
+                src_key,
+                {
+                    "source": auth_info["source"],
+                    "authority": auth_info["authority"],
+                    "rank": auth_info["rank"],
+                    "chunk_id": hit.chunk_id,
+                    "values": set(),
+                },
+            )
+            entry["values"].update(claims)
+            all_values.update(claims)
+
+        if len(by_source) > 1:
+            value_sets = {frozenset(v["values"]) for v in by_source.values()}
+            if len(value_sets) > 1:
+                sorted_sources = sorted(by_source.values(), key=lambda s: s["rank"])
+                preferred = sorted_sources[0]
+                first_md = items[0][0].metadata or {}
+                product_label = str(first_md.get("dci") or first_md.get("brand") or "")
+                conflicts.append({
+                    "product": product_label,
+                    "section": section,
+                    "values": sorted(all_values),
+                    "sources": [
+                        {
+                            "source": s["source"],
+                            "authority": s["authority"],
+                            "rank": s["rank"],
+                            "chunk_id": s["chunk_id"],
+                            "values": sorted(s["values"]),
+                        }
+                        for s in sorted_sources
+                    ],
+                    "preferred_source": preferred["source"],
+                    "preferred_authority": preferred["authority"],
+                    "reason": (
+                        f"Cross-source disagreement in '{section}' for '{product_label}': "
+                        f"{sorted(all_values)} (preferred: {preferred['source']} [{preferred['authority']}])"
+                    ),
+                })
+
+    rules_applied.append(
+        f"RAG_R2_conflicts: detected {len(conflicts)} cross-source conflict(s)"
+    )
+
+    abstained = len(ranked_hits) == 0
+    reason = "no_authoritative_hits" if abstained else None
+    if abstained:
+        rules_applied.append("RAG_R3_abstain: no authoritative hits available")
+
+    return {
+        "ranked_hits": ranked_hits,
+        "dropped_hits": dropped_hits,
+        "hit_authorities": hit_authorities,
+        "conflicts": conflicts,
+        "abstained": abstained,
+        "reason": reason,
+        "rules_applied": rules_applied,
+    }
+
+
 def format_hit_context(
     hit: SearchHit,
     index: int,
@@ -136,6 +392,7 @@ def format_hit_context(
     brand = md.get("brand") or "Unknown"
     dci = md.get("dci") or "Unknown"
     source = md.get("source") or "Unknown"
+    auth_rank, auth_label = normalize_source_authority(md.get("source_authority") or source)
     category = hit.section_category or md.get("section_category") or "other"
 
     content = (hit.content or "").strip()
@@ -145,7 +402,8 @@ def format_hit_context(
     header_line = f"Header: {hit.header}\n" if hit.header else ""
     return (
         f"[Source {index}] chunk_id={hit.chunk_id} | rank={hit.rank} | score={hit.score:.4f} | "
-        f"brand={brand} | dci={dci} | source={source} | section={category}\n"
+        f"brand={brand} | dci={dci} | source={source} | authority={auth_label} (rank={auth_rank}) | "
+        f"section={category}\n"
         f"{header_line}"
         f"Content:\n{content}"
     )
@@ -170,23 +428,44 @@ def build_rag_messages(
     hits: Sequence[SearchHit],
     extra_rules: Optional[Sequence[str]] = None,
     max_chars_per_hit: Optional[int] = None,
+    hit_decision: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, str]]:
     """Build OpenAI-compatible chat messages combining AI rules, RAG context, and question."""
     clean_question = question.strip()
     if not clean_question:
         raise ValueError("Question cannot be empty.")
 
+    decision = hit_decision if hit_decision is not None else (
+        apply_rag_hit_rules(hits) if hits else {"ranked_hits": [], "conflicts": []}
+    )
+    ordered_hits = decision.get("ranked_hits", list(hits))
+    conflicts = decision.get("conflicts", [])
+
     system_prompt = build_system_prompt(extra_rules=extra_rules)
-    context_block = format_context(hits, max_chars_per_hit=max_chars_per_hit)
+    context_block = format_context(ordered_hits, max_chars_per_hit=max_chars_per_hit)
+
+    conflict_block = ""
+    if conflicts:
+        lines = [
+            f"- {c['reason']}"
+            for c in conflicts
+        ]
+        conflict_block = (
+            "\n\nSOURCE AUTHORITY & CONFLICTS:\n"
+            + "\n".join(lines)
+            + "\nWhen sources disagree, retain the higher-authority source (lower rank) "
+            "and explicitly mention the conflicting source."
+        )
 
     user_prompt = (
         "CONTEXT PASSAGES:\n"
-        f"{context_block}\n\n"
+        f"{context_block}"
+        f"{conflict_block}\n\n"
         "USER QUESTION:\n"
         f"{clean_question}\n\n"
         "INSTRUCTIONS:\n"
         "- Answer strictly using the CONTEXT PASSAGES above and follow all MANDATORY RULES.\n"
-        "- Cite supporting passages inline as [Source N].\n"
+        "- Cite supporting passages inline as [Source N] and respect source authority ranking.\n"
         "- If the CONTEXT PASSAGES do not answer the question completely and safely, "
         "state clearly what cannot be answered from the provided documents."
     )

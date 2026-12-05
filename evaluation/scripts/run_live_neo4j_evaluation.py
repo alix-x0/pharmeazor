@@ -26,7 +26,7 @@ import numpy as np
 from dotenv import load_dotenv
 from neo4j import GraphDatabase
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -39,8 +39,8 @@ from ai_api.Retrieval.vector_search.chunking import DEFAULT_DATA_DIR
 QUESTIONS_PATH = PROJECT_ROOT / "data" / "docs" / "questions_50_clinique.json"
 LLM_FR_PATH = PROJECT_ROOT / "LLM_responses" / "raw_responses.jsonl"
 LLM_AR_PATH = PROJECT_ROOT / "LLM_responses" / "raw_responses_ar.jsonl"
-OUT_JSON = PROJECT_ROOT / "evaluation" / "live_neo4j_vs_llm_results.json"
-OUT_MD = PROJECT_ROOT / "evaluation" / "live_neo4j_vs_llm_report.md"
+OUT_JSON = PROJECT_ROOT / "evaluation" / "results" / "live_neo4j_vs_llm_results.json"
+OUT_MD = PROJECT_ROOT / "evaluation" / "04_live_neo4j_vs_llm.md"
 
 
 def load_jsonl_ok(path: Path) -> Dict[str, Dict[str, Any]]:

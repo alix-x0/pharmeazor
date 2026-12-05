@@ -19,6 +19,7 @@ except ImportError:  # pragma: no cover - optional when running without Neo4j dr
     GraphDatabase = None  # type: ignore[assignment]
 
 from ai_api.Augmentation.inference_rules import apply_rules
+from ai_api.Augmentation.rules import apply_numeric_verification
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
 if load_dotenv is not None:
@@ -54,7 +55,8 @@ STOPWORDS = {
 
 MAX_ENTITIES   = 10
 MAX_SUBGRAPH   = 80
-MAX_FACTS_LLM  = 40
+MAX_PATHS      = 40
+MAX_FACTS_LLM  = 20
 
 class QuestionRequest(BaseModel):
     question: str
@@ -86,28 +88,45 @@ def _resolve_entities(driver, keywords: list[str]) -> list[dict]:
         return []
 
     query = """
+    UNWIND $terms AS term
     MATCH (n)
-    WHERE n.entity_type IN ['DRUG','ACTIVE_INGREDIENT']
-      AND any(t IN $terms WHERE toLower(coalesce(n.name,'')) CONTAINS t)
-    RETURN coalesce(n.id, n.name) AS id,
-           coalesce(n.name, '')   AS name,
-           n.entity_type          AS entity_type
+    WHERE n.entity_type IN ['DRUG', 'ACTIVE_INGREDIENT', 'THERAPEUTIC_CLASS', 'ATC_CLASS']
+      AND toLower(coalesce(n.name, '')) CONTAINS term
+    WITH DISTINCT coalesce(n.id, n.name) AS id,
+         coalesce(n.name, '')           AS name,
+         n.entity_type                  AS entity_type,
+         term                           AS matched_keyword
+    ORDER BY CASE WHEN toLower(name) = term THEN 0 ELSE 1 END,
+             size(name) ASC
+    RETURN id, name, entity_type, matched_keyword
     LIMIT $limit
     """
 
     with driver.session(database=os.environ.get("NEO4J_DATABASE", "neo4j")) as session:
-        rows = session.run(query, terms=keywords, limit=MAX_ENTITIES)
-        return [dict(r) for r in rows]
+        rows = [dict(r) for r in session.run(query, terms=keywords, limit=MAX_ENTITIES)]
+
+    # Prefer exact name matches per keyword so e.g. "doliprane" does not
+    # trigger R6_abstain by pulling every dosage/combination variant.
+    by_kw: dict[str, list[dict]] = {}
+    for row in rows:
+        kw = str(row.get("matched_keyword", "")).strip().casefold()
+        by_kw.setdefault(kw, []).append(row)
+
+    resolved: list[dict] = []
+    for kw, group in by_kw.items():
+        exact = [r for r in group if str(r.get("name", "")).strip().casefold() == kw]
+        resolved.extend(exact if exact else group)
+    return resolved
 
 
 
 
-def _fetch_subgraph(driver, entity_ids: list[str]) -> list[dict]:
+def _fetch_subgraph(driver, entity_ids: list[str]) -> tuple[list[dict], list[dict]]:
 
     if not entity_ids:
-        return []
+        return [], []
 
-    query = """
+    neighborhood_query = """
     MATCH (start)
     WHERE (start.id IN $ids OR start.name IN $ids)
     MATCH (start)-[r1]->(mid)
@@ -128,49 +147,127 @@ def _fetch_subgraph(driver, entity_ids: list[str]) -> list[dict]:
     LIMIT $limit
     """
 
+    hop_projection = """
+        WITH relationships(p) AS rels, nodes(p) AS nds
+        RETURN [i IN range(0, size(rels) - 1) | {
+            subject:          coalesce(nds[i].name, nds[i].id, ''),
+            subject_type:     coalesce(nds[i].entity_type, ''),
+            relation:         type(rels[i]),
+            object:           coalesce(nds[i + 1].name, nds[i + 1].id, ''),
+            object_type:      coalesce(nds[i + 1].entity_type, ''),
+            source_doc:       rels[i].source_doc,
+            source_chunk_id:  rels[i].source_chunk_id,
+            source_authority: rels[i].source_authority,
+            description:      coalesce(rels[i].description, ''),
+            severity:         rels[i].severity,
+            confidence:       rels[i].confidence
+        }] AS hops
+        LIMIT $path_limit
+    """
+
+    if len(entity_ids) >= 2:
+        paths_query = f"""
+        MATCH p = (start)-[r*1..4]-(end)
+        WHERE (start.id IN $ids OR start.name IN $ids)
+          AND (end.id IN $ids OR end.name IN $ids)
+          AND start <> end
+          AND all(rel IN relationships(p) WHERE type(rel) IN $rels)
+          AND all(n IN nodes(p) WHERE size([x IN nodes(p) WHERE x = n]) = 1)
+        {hop_projection}
+        """
+    else:
+        paths_query = f"""
+        MATCH p = (start)-[r*1..3]->(end)
+        WHERE (start.id IN $ids OR start.name IN $ids)
+          AND end <> start
+          AND all(rel IN relationships(p) WHERE type(rel) IN $rels)
+          AND all(n IN nodes(p) WHERE size([x IN nodes(p) WHERE x = n]) = 1)
+        {hop_projection}
+        """
+
     with driver.session(database=os.environ.get("NEO4J_DATABASE", "neo4j")) as session:
         rows = session.run(
-            query,
+            neighborhood_query,
             ids=entity_ids,
             rels=ALLOWED_RELATIONS,
             limit=MAX_SUBGRAPH,
         )
-        return [dict(r) for r in rows]
+        path_rows = session.run(
+            paths_query,
+            ids=entity_ids,
+            rels=ALLOWED_RELATIONS,
+            path_limit=MAX_PATHS,
+        )
+        return [dict(r) for r in rows], [dict(r) for r in path_rows]
 
 
 
 
 def _build_prompt(question: str, decision: dict) -> str:
-
+    def _short(text: str, limit: int = 200) -> str:
+        t = (text or "").strip()
+        return t if len(t) <= limit else t[:limit].rstrip() + "..."
 
     compact_facts = [
         {
             "subject":          f["subject"],
             "relation":         f["relation"],
             "object":           f["object"],
-            "description":      f.get("description", ""),
+            "description":      _short(f.get("description", "")),
             "source_doc":       f.get("source_doc"),
             "source_authority": f.get("source_authority"),
             "severity":         f.get("severity"),
         }
-        for f in decision["kept"]
+        for f in decision["kept"][:MAX_FACTS_LLM]
     ]
+
+    compact_chains = [
+        {
+            "start":             c.get("start"),
+            "end":               c.get("end"),
+            "num_hops":          c.get("num_hops"),
+            "summary":           c.get("summary"),
+            "sources":           c.get("sources", []),
+            "severities":        c.get("severities", []),
+            "weakest_authority": c.get("weakest_authority"),
+            "hops": [
+                {
+                    "subject":          h.get("subject"),
+                    "relation":         h.get("relation"),
+                    "object":           h.get("object"),
+                    "description":      _short(h.get("description", "")),
+                    "source_doc":       h.get("source_doc"),
+                    "source_authority": h.get("source_authority"),
+                    "severity":         h.get("severity"),
+                }
+                for h in c.get("hops", [])
+            ],
+        }
+        for c in decision.get("chains", [])[:5]
+    ]
+    chain_conflicts = decision.get("chain_conflicts", [])
 
     return f"""Question : {question}
 
 FAITS AUTORISÉS — utilisé UNIQUEMENT ces faits, aucune connaissance externe :
-{json.dumps(compact_facts, ensure_ascii=False, indent=2)}
+{json.dumps(compact_facts, ensure_ascii=False)}
+
+CHAÎNES MULTI-ÉTAPES :
+{json.dumps(compact_chains, ensure_ascii=False)}
 
 CONFLITS DÉTECTÉS :
-{json.dumps(decision["conflicts"], ensure_ascii=False, indent=2)}
+{json.dumps(decision["conflicts"], ensure_ascii=False)}
+
+CONFLITS DE CHAÎNES :
+{json.dumps(chain_conflicts, ensure_ascii=False)}
 
 ABSTENTION : {decision["abstained"]} ({decision["reason"] or "aucune"})
 
 INSTRUCTIONS :
-1. Réponds uniquement à partir des FAITS ci-dessus. Zéro connaissance médicale externe.
-2. Préserve les conditions attachées à HAS_POSOLOGY / HAS_MAX_DOSE.
-3. Pour chaque affirmation, cite [SOURCE: <source_doc>].
-4. Si un CONFLIT concerne la question, signale-le explicitement.
+1. Réponds uniquement à partir des FAITS et des CHAÎNES MULTI-ÉTAPES ci-dessus. Zéro connaissance médicale externe.
+2. Préserve les conditions attachées à HAS_POSOLOGY / HAS_MAX_DOSE et le niveau de gravité des interactions.
+3. Pour chaque affirmation ou étape de raisonnement, cite [SOURCE: <source_doc>].
+4. Si un CONFLIT ou un CONFLIT DE CHAÎNES concerne la question, signale-le explicitement.
 5. Si ABSTENTION = true, refuse de répondre et explique pourquoi.
 6. Réponds en JSON strict, sans texte autour :
    {{"answer": "...", "sources": ["..."], "abstained": false}}
@@ -211,13 +308,13 @@ async def ask_question(question: str) -> dict:
 
 
         entities = _resolve_entities(driver, keywords)
-        entity_ids = [e["id"] for e in entities]
+        entity_ids = list(dict.fromkeys(e["id"] for e in entities))
 
 
-        rows = _fetch_subgraph(driver, entity_ids)
+        rows, paths = _fetch_subgraph(driver, entity_ids)
 
 
-        decision = apply_rules(rows, entities)
+        decision = apply_rules(rows, entities, paths=paths)
 
 
         prompt = _build_prompt(question, decision)
@@ -229,10 +326,39 @@ async def ask_question(question: str) -> dict:
         parsed = _parse_llm_output(raw_answer, decision["abstained"])
 
 
+        chains = decision.get("chains", [])
+        chain_conflicts = decision.get("chain_conflicts", [])
+
+        answer_text = parsed.get("answer", raw_answer)
+        abstained = decision["abstained"] or parsed.get("abstained", False)
+        evidence_items = list(decision["kept"]) + [
+            hop for chain in chains for hop in chain.get("hops", [])
+        ]
+        numeric_verification = (
+            apply_numeric_verification(answer_text, evidence_items)
+            if not abstained
+            else {
+                "answer": answer_text,
+                "verified": True,
+                "blocked": False,
+                "unverified_claims": [],
+                "matched_claims": [],
+            }
+        )
+        answer_text = numeric_verification["answer"]
+
         sources = sorted({
-            f.get("source_doc")
-            for f in decision["kept"]
-            if f.get("source_doc")
+            *(
+                f.get("source_doc")
+                for f in decision["kept"]
+                if f.get("source_doc")
+            ),
+            *(
+                src
+                for c in chains
+                for src in c.get("sources", [])
+                if src
+            ),
         })
 
 
@@ -242,22 +368,28 @@ async def ask_question(question: str) -> dict:
         ]
 
         return {
-            "answer":         parsed.get("answer", raw_answer),
-            "sources":        sources,
-            "facts_used":     decision["kept"],
-            "graph_path":     graph_path,
-            "rules_applied":  decision["rules_applied"],
-            "conflicts":      decision["conflicts"],
-            "abstained":      decision["abstained"] or parsed.get("abstained", False),
-            "reason":         decision["reason"],
-            "entities_found": entities,
-            "keywords":       keywords,
+            "answer":               answer_text,
+            "sources":              sources,
+            "facts_used":           decision["kept"],
+            "chains":               chains,
+            "graph_path":           graph_path,
+            "rules_applied":        decision["rules_applied"],
+            "conflicts":            decision["conflicts"],
+            "chain_conflicts":      chain_conflicts,
+            "numeric_verification": numeric_verification,
+            "abstained":            abstained,
+            "reason":               decision["reason"],
+            "entities_found":  entities,
+            "keywords":        keywords,
             "trace": {
-                "num_entities":  len(entities),
-                "num_rows":      len(rows),
-                "num_kept":      len(decision["kept"]),
-                "num_dropped":   len(decision["dropped"]),
-                "num_conflicts": len(decision["conflicts"]),
+                "num_entities":        len(entities),
+                "num_rows":            len(rows),
+                "num_paths":           len(paths),
+                "num_kept":            len(decision["kept"]),
+                "num_dropped":         len(decision["dropped"]),
+                "num_chains":          len(chains),
+                "num_conflicts":       len(decision["conflicts"]),
+                "num_chain_conflicts": len(chain_conflicts),
             },
         }
     finally:

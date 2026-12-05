@@ -41,6 +41,23 @@ app = FastAPI(
 logger = logging.getLogger(__name__)
 _graph_storage: Any = None
 _graph_storage_lock = Lock()
+_rag_pipeline: Any = None
+_rag_pipeline_lock = Lock()
+
+
+def get_rag_pipeline() -> Any:
+    """Lazily initialize and cache the AugmentedRAG pipeline."""
+    global _rag_pipeline
+    if _rag_pipeline is None:
+        with _rag_pipeline_lock:
+            if _rag_pipeline is None:
+                from ai_api.Augmentation.rag_pipeline import AugmentedRAG
+
+                _rag_pipeline = AugmentedRAG.from_corpus(
+                    enable_keyword=True,
+                    enable_semantic=True,
+                )
+    return _rag_pipeline
 
 
 def get_graph_storage() -> Any:
@@ -168,6 +185,30 @@ class RAGSearchRequest(BaseModel):
     brand_filter: Optional[str] = Field(default=None, description="Filter by commercial brand name")
 
 
+class RAGAskRequest(BaseModel):
+    question: str = Field(
+        min_length=1,
+        max_length=4000,
+        validation_alias=AliasChoices("question", "query"),
+        description="Clinical question for RAG + automatic Neo4j KG fallback",
+    )
+    top_k: int = Field(default=5, ge=1, le=50)
+    mode: Literal["hybrid", "semantic", "bm25", "keyword"] = Field(default="hybrid")
+    dci_filter: Optional[str] = None
+    section_category: Optional[str] = None
+    source_filter: Optional[str] = None
+    brand_filter: Optional[str] = None
+    use_kg_fallback: bool = Field(
+        default=True,
+        description="Automatically fall back to live Neo4j KG reasoning if RAG abstains or retrieves nothing",
+    )
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def strip_rag_question(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
 # =====================================================================
 # Core Endpoints
 # =====================================================================
@@ -238,7 +279,29 @@ def generate_answer(question: str) -> dict[str, str]:
 
 
 @app.post("/ask")
-def ask(body: AskRequest) -> dict[str, str]:
+async def ask(body: AskRequest) -> Dict[str, Any]:
+    """Answer a pharmaceutical question using live Neo4j Knowledge Graph reasoning."""
+    from ai_api.Augmentation.ask_orchestrator import ask_question
+
+    try:
+        kg_result = await ask_question(body.question)
+    except Exception as exc:
+        logger.warning("Live KG /ask failed (%s), falling back to baseline", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail=f"Knowledge Graph reasoning unavailable: {exc}",
+        ) from exc
+
+    return {
+        "question": body.question,
+        "model": settings.GROQ_MODEL,
+        **kg_result,
+    }
+
+
+@app.post("/ask/baseline")
+def ask_baseline(body: AskRequest) -> dict[str, str]:
+    """LLM-only baseline without corpus or KG retrieval."""
     return generate_answer(body.question)
 
 
@@ -280,6 +343,72 @@ def rag_search(request: RAGSearchRequest) -> Dict[str, Any]:
     except Exception as exc:
         logger.error(f"RAG search failed: {exc}")
         raise HTTPException(status_code=500, detail=f"RAG search error: {str(exc)}")
+
+
+@app.post("/rag/ask")
+async def rag_ask(request: RAGAskRequest) -> Dict[str, Any]:
+    """
+    Answer a clinical question via AugmentedRAG (BM25 / Dense / Hybrid RRF),
+    automatically falling back to live Neo4j KG reasoning if RAG abstains or
+    retrieves no supporting passages.
+    """
+    rag_payload: Optional[Dict[str, Any]] = None
+    rag_error: Optional[str] = None
+
+    try:
+        rag = get_rag_pipeline()
+        rag_answer = rag.answer(
+            request.question,
+            mode=request.mode,
+            limit=request.top_k,
+            filter_dci=request.dci_filter,
+            filter_category=request.section_category,
+            filter_source=request.source_filter,
+            filter_brand=request.brand_filter,
+        )
+        rag_payload = rag_answer.to_dict()
+        needs_fallback = rag_answer.abstained or len(rag_answer.hits) == 0
+    except Exception as exc:
+        logger.warning("RAG ask failed (%s); checking KG fallback", exc)
+        rag_error = str(exc)
+        needs_fallback = True
+
+    if needs_fallback and request.use_kg_fallback:
+        from ai_api.Augmentation.ask_orchestrator import ask_question
+
+        try:
+            kg_result = await ask_question(request.question)
+            return {
+                "question": request.question,
+                "mode": request.mode,
+                "fallback_used": True,
+                "fallback_source": "neo4j_kg",
+                "rag_error": rag_error,
+                "rag_abstained": rag_payload["abstained"] if rag_payload else True,
+                "model": settings.GROQ_MODEL,
+                **kg_result,
+            }
+        except Exception as kg_exc:
+            if rag_payload is not None:
+                return {
+                    **rag_payload,
+                    "fallback_used": False,
+                    "fallback_error": str(kg_exc),
+                    "chains": [],
+                }
+            raise HTTPException(
+                status_code=503,
+                detail=f"Both RAG ({rag_error}) and Neo4j KG ({kg_exc}) failed.",
+            ) from kg_exc
+
+    if rag_payload is None:
+        raise HTTPException(status_code=500, detail=f"RAG ask error: {rag_error}")
+
+    return {
+        **rag_payload,
+        "fallback_used": False,
+        "chains": [],
+    }
 
 
 # =====================================================================

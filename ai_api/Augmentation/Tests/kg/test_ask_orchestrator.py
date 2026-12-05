@@ -32,7 +32,9 @@ from ai_api.Augmentation.ask_orchestrator import (
     _build_prompt,
     _call_llm,
     _extract_keywords,
+    _fetch_subgraph,
     _parse_llm_output,
+    _resolve_entities,
 )
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
@@ -79,6 +81,108 @@ class TestAskOrchestrator(unittest.TestCase):
         self.assertEqual(len(sent_messages), 1)
         self.assertEqual(sent_messages[0]["role"], "user")
         self.assertIn("ABSTENTION : True", sent_messages[0]["content"])
+
+    def test_resolve_entities_tags_matched_keyword(self):
+        session = MagicMock()
+        session.run.return_value = [
+            {
+                "id": "doliprane",
+                "name": "DOLIPRANE",
+                "entity_type": "DRUG",
+                "matched_keyword": "doliprane",
+            }
+        ]
+        driver = MagicMock()
+        driver.session.return_value.__enter__.return_value = session
+
+        entities = _resolve_entities(driver, ["doliprane"])
+
+        self.assertEqual(len(entities), 1)
+        self.assertEqual(entities[0]["matched_keyword"], "doliprane")
+        cypher_query = session.run.call_args.args[0]
+        self.assertIn("matched_keyword", cypher_query)
+
+    def test_fetch_subgraph_uses_1_to_4_hops_for_multiple_entities(self):
+        session = MagicMock()
+        session.run.side_effect = [
+            [{"start_name": "DOLIPRANE"}],
+            [{"hops": [{"subject": "DOLIPRANE", "relation": "CONTAINS_ACTIVE_INGREDIENT", "object": "PARACÉTAMOL"}]}],
+        ]
+        driver = MagicMock()
+        driver.session.return_value.__enter__.return_value = session
+
+        rows, paths = _fetch_subgraph(driver, ["doliprane", "advil"])
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(paths), 1)
+        path_query = session.run.call_args_list[1].args[0]
+        self.assertIn("[r*1..4]", path_query)
+
+    def test_fetch_subgraph_uses_1_to_3_hops_for_single_entity(self):
+        session = MagicMock()
+        session.run.side_effect = [
+            [{"start_name": "DOLIPRANE"}],
+            [{"hops": [{"subject": "DOLIPRANE", "relation": "CONTAINS_ACTIVE_INGREDIENT", "object": "PARACÉTAMOL"}]}],
+        ]
+        driver = MagicMock()
+        driver.session.return_value.__enter__.return_value = session
+
+        rows, paths = _fetch_subgraph(driver, ["doliprane"])
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(paths), 1)
+        path_query = session.run.call_args_list[1].args[0]
+        self.assertIn("[r*1..3]", path_query)
+
+    def test_build_prompt_includes_multi_step_chains_section(self):
+        decision = {
+            "kept": [],
+            "conflicts": [],
+            "chains": [
+                {
+                    "start": "DOLIPRANE",
+                    "end": "IBUPROFÈNE",
+                    "num_hops": 2,
+                    "summary": "DOLIPRANE -[CONTAINS_ACTIVE_INGREDIENT]-> PARACÉTAMOL -[INTERACTS_WITH]-> IBUPROFÈNE",
+                    "sources": ["RCP ANPP"],
+                    "severities": ["PRECAUTION_D_EMPLOI"],
+                    "weakest_authority": 1,
+                    "hops": [
+                        {
+                            "subject": "DOLIPRANE",
+                            "relation": "CONTAINS_ACTIVE_INGREDIENT",
+                            "object": "PARACÉTAMOL",
+                            "description": "",
+                            "source_doc": "RCP ANPP",
+                            "source_authority": "ANPP_RCP",
+                            "severity": None,
+                        }
+                    ],
+                }
+            ],
+            "chain_conflicts": [],
+            "abstained": False,
+            "reason": None,
+        }
+        prompt = _build_prompt("Peut-on associer Doliprane et Ibuprofène ?", decision)
+        self.assertIn("CHAÎNES MULTI-ÉTAPES :", prompt)
+        self.assertIn("CONFLITS DE CHAÎNES :", prompt)
+        self.assertIn("DOLIPRANE -[CONTAINS_ACTIVE_INGREDIENT]-> PARACÉTAMOL", prompt)
+
+    def test_resolve_entities_prefers_exact_match_over_contains_variants(self):
+        session = MagicMock()
+        session.run.return_value = [
+            {"id": "drug_doliprane", "name": "DOLIPRANE", "entity_type": "DRUG", "matched_keyword": "doliprane"},
+            {"id": "drug_codoliprane", "name": "CODOLIPRANE", "entity_type": "DRUG", "matched_keyword": "doliprane"},
+            {"id": "drug_doliprane_1000", "name": "DOLIPRANE 1000 MG", "entity_type": "DRUG", "matched_keyword": "doliprane"},
+        ]
+        driver = MagicMock()
+        driver.session.return_value.__enter__.return_value = session
+
+        entities = _resolve_entities(driver, ["doliprane"])
+
+        self.assertEqual(len(entities), 1)
+        self.assertEqual(entities[0]["id"], "drug_doliprane")
 
 
 if __name__ == "__main__":

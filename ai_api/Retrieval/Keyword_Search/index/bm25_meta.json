@@ -1,0 +1,8 @@
+{
+  "k1": 1.5,
+  "b": 0.75,
+  "stopwords": "fr",
+  "include_header": true,
+  "chunk_count": 33770,
+  "backend": "bm25s"
+}

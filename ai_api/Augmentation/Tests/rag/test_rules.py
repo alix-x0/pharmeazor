@@ -7,12 +7,15 @@ import unittest
 from ai_api.Augmentation.rules import (
     ABSTENTION_MESSAGES,
     PHARMEAZOR_SYSTEM_RULES,
+    apply_numeric_verification,
+    apply_rag_hit_rules,
     build_rag_messages,
     build_system_prompt,
     detect_language,
     format_context,
     get_abstention_message,
     is_abstention_response,
+    verify_numeric_claims,
 )
 from ai_api.Retrieval.base import SearchHit
 
@@ -102,6 +105,78 @@ class TestRAGRules(unittest.TestCase):
         self.assertFalse(
             is_abstention_response("La dose maximale usuelle est de 3000 mg par jour [Source 1].")
         )
+
+    def test_apply_rag_hit_rules_ranks_authority_drops_unofficial_and_detects_conflict(self):
+        unofficial = SearchHit(
+            chunk_id="c0",
+            score=0.99,
+            rank=1,
+            content="Prendre 5000 mg par jour.",
+            section_category="posology",
+            metadata={"brand": "DOLIPRANE", "dci": "PARACÉTAMOL", "source": "non_officiel"},
+        )
+        secondary = SearchHit(
+            chunk_id="c2",
+            score=0.95,
+            rank=2,
+            content="Dose maximale : 3000 mg par jour.",
+            section_category="posology",
+            metadata={"brand": "DOLIPRANE", "dci": "PARACÉTAMOL", "source": "pharmnet"},
+        )
+        official = _sample_hit(rank=3, chunk_id="c1")
+
+        decision = apply_rag_hit_rules([unofficial, secondary, official])
+
+        self.assertFalse(decision["abstained"])
+        self.assertEqual([h.chunk_id for h in decision["dropped_hits"]], ["c0"])
+        self.assertEqual([h.chunk_id for h in decision["ranked_hits"]], ["c1", "c2"])
+        self.assertEqual(len(decision["conflicts"]), 1)
+        self.assertEqual(decision["conflicts"][0]["preferred_authority"], "ANPP_RCP")
+
+    def test_verify_numeric_claims_passes_and_flags_unverified_numbers(self):
+        hits = [_sample_hit()]
+        ok = verify_numeric_claims(
+            "La dose usuelle est de 3000 mg par jour, maximum 4000 mg/jour [Source 1].",
+            hits,
+        )
+        self.assertTrue(ok["verified"])
+        self.assertEqual(ok["unverified"], [])
+
+        bad = verify_numeric_claims(
+            "La dose maximale est de 6000 mg par jour [Source 1].",
+            hits,
+        )
+        self.assertFalse(bad["verified"])
+        self.assertIn("6000 mg", bad["unverified"])
+
+    def test_apply_numeric_verification_blocks_unverified_claims(self):
+        hits = [_sample_hit()]
+        passed = apply_numeric_verification("Dose usuelle : 3000 mg par jour.", hits)
+        self.assertTrue(passed["verified"])
+        self.assertFalse(passed["blocked"])
+
+        blocked = apply_numeric_verification("Dose maximale : 6000 mg par jour.", hits)
+        self.assertFalse(blocked["verified"])
+        self.assertTrue(blocked["blocked"])
+        self.assertIn("6000 mg", blocked["unverified_claims"])
+        self.assertIn("Vérification numérique échouée", blocked["answer"])
+
+    def test_format_context_and_build_rag_messages_include_authority_and_conflicts(self):
+        secondary = SearchHit(
+            chunk_id="c2",
+            score=0.95,
+            rank=1,
+            content="Dose maximale : 3000 mg par jour.",
+            section_category="posology",
+            metadata={"brand": "DOLIPRANE", "dci": "PARACÉTAMOL", "source": "pharmnet"},
+        )
+        official = _sample_hit(rank=2, chunk_id="c1")
+        ctx = format_context([official])
+        self.assertIn("authority=ANPP_RCP (rank=1)", ctx)
+
+        messages = build_rag_messages("Quelle est la dose maximale ?", [secondary, official])
+        self.assertIn("SOURCE AUTHORITY & CONFLICTS:", messages[1]["content"])
+        self.assertIn("ANPP_RCP", messages[1]["content"])
 
 
 if __name__ == "__main__":

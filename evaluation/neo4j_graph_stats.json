@@ -1,0 +1,46 @@
+{
+  "graph_source": "neo4j_online",
+  "uri": "neo4j+ssc://fee6d659.databases.neo4j.io",
+  "database": "fee6d659",
+  "total_nodes": 15287,
+  "total_relationships": 111145,
+  "total_edges": 111145,
+  "entity_breakdown": {
+    "ADVERSE_EFFECT": 7896,
+    "DRUG": 1773,
+    "DOSAGE_FORM": 1141,
+    "INDICATION": 1104,
+    "CONTRAINDICATION": 1072,
+    "POPULATION": 908,
+    "INTERACTING_DRUG": 598,
+    "ACTIVE_INGREDIENT": 327,
+    "DOSAGE_RULE": 299,
+    "LABORATORY": 126,
+    "ATC_CLASS": 40,
+    "THERAPEUTIC_CLASS": 3
+  },
+  "relationship_breakdown": {
+    "HAS_ADVERSE_EFFECT": 45584,
+    "IS_EQUIVALENT_TO": 33538,
+    "CONTRAINDICATED_FOR": 7520,
+    "INTERACTS_WITH": 6476,
+    "TREATS": 5824,
+    "REQUIRES_PRECAUTION_FOR": 3181,
+    "HAS_DOSAGE_FORM": 2525,
+    "CONTAINS_ACTIVE_INGREDIENT": 2281,
+    "BELONGS_TO_CLASS": 1774,
+    "HAS_ATC_CODE": 1021,
+    "HAS_POSOLOGY": 714,
+    "MANUFACTURED_BY": 548,
+    "HAS_MAX_DOSE": 159
+  },
+  "clinical_relations": 69458,
+  "structural_relations": 41687,
+  "documents_with_evidence": 3083,
+  "citation_verification": {
+    "method": "verbatim evidence quote must occur in the cited source document",
+    "rejected_during_build": 604,
+    "rejected_source": "local build of the same corpus before online ingestion",
+    "online_relation_count_after_verification": 111145
+  }
+}

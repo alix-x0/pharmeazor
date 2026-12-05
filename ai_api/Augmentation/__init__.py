@@ -1,64 +1,75 @@
 """
-Augmentation Subsystem Package
-==============================
-Enriches and augments retrieved pharmaceutical context with:
-- Structured Clinical Knowledge Graph & Ontology (knowledge_graph/)
-- Entity and relationship extraction
-- GraphRAG factual context injection
+Pharmeazor Augmentation Package
+===============================
+Connects Retrieval engines (BM25 keyword, BGE-M3/Qdrant semantic, RRF hybrid)
+to Groq's openai/gpt-oss-120b model under strict clinical grounding and
+abstention rules.
 """
 
-from ai_api.Augmentation.knowledge_graph.entity_extractor import (
-    EntityExtractor,
-    make_entity_id,
-    normalize_string,
+from ai_api.Augmentation.inference_rules import (
+    MAX_FACTS_TO_LLM,
+    SINGLE_VALUED_RELATIONS,
+    SOURCE_AUTHORITY_RANK,
+    apply_rules,
+    dedupe_keep_best,
+    detect_conflicts,
+    rows_to_facts,
 )
-from ai_api.Augmentation.knowledge_graph.graph_builder import (
-    DEFAULT_GRAPH_PATH,
-    GraphBuilder,
-    GraphBuildStats,
-    KnowledgeGraphBuilder,
-    build_knowledge_graph,
-    load_knowledge_graph,
+from ai_api.Augmentation.rag_pipeline import (
+    CANONICAL_MODES,
+    MODE_ALIASES,
+    AugmentedRAG,
+    RAGAnswer,
+    SearchEngineRAG,
+    normalize_mode,
 )
-from ai_api.Augmentation.knowledge_graph.graph_retriever import (
-    GraphFact,
-    GraphRetrievalResult,
-    GraphRetriever,
+from ai_api.Augmentation.rules import (
+    ABSTENTION_MESSAGES,
+    DEFAULT_SYSTEM_HEADER,
+    PHARMEAZOR_SYSTEM_RULES,
+    build_rag_messages,
+    build_system_prompt,
+    detect_language,
+    format_context,
+    format_hit_context,
+    get_abstention_message,
+    is_abstention_response,
 )
-from ai_api.Augmentation.knowledge_graph.ontology import (
-    EntityType,
-    KGEntity,
-    KGRelation,
-    RelationType,
-)
-from ai_api.Augmentation.knowledge_graph.relationship_extractor import (
-    ExtractionResult,
-    RelationshipExtractor,
-    default_extractor,
-    extract_relationships_from_corpus,
-    extract_relationships_from_document,
+from ai_api.Generation.llm_client import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
+    GroqOSSClient,
+    LLMConfig,
+    LLMResponse,
 )
 
 __all__ = [
-    "EntityType",
-    "RelationType",
-    "KGEntity",
-    "KGRelation",
-    "EntityExtractor",
-    "RelationshipExtractor",
-    "ExtractionResult",
-    "GraphBuilder",
-    "KnowledgeGraphBuilder",
-    "GraphBuildStats",
-    "DEFAULT_GRAPH_PATH",
-    "build_knowledge_graph",
-    "load_knowledge_graph",
-    "GraphFact",
-    "GraphRetrievalResult",
-    "GraphRetriever",
-    "default_extractor",
-    "extract_relationships_from_document",
-    "extract_relationships_from_corpus",
-    "make_entity_id",
-    "normalize_string",
+    "ABSTENTION_MESSAGES",
+    "AugmentedRAG",
+    "CANONICAL_MODES",
+    "DEFAULT_BASE_URL",
+    "DEFAULT_MODEL",
+    "DEFAULT_SYSTEM_HEADER",
+    "GroqOSSClient",
+    "LLMConfig",
+    "LLMResponse",
+    "MAX_FACTS_TO_LLM",
+    "MODE_ALIASES",
+    "PHARMEAZOR_SYSTEM_RULES",
+    "RAGAnswer",
+    "SINGLE_VALUED_RELATIONS",
+    "SOURCE_AUTHORITY_RANK",
+    "SearchEngineRAG",
+    "apply_rules",
+    "build_rag_messages",
+    "build_system_prompt",
+    "dedupe_keep_best",
+    "detect_conflicts",
+    "detect_language",
+    "format_context",
+    "format_hit_context",
+    "get_abstention_message",
+    "is_abstention_response",
+    "normalize_mode",
+    "rows_to_facts",
 ]

@@ -12,11 +12,21 @@ from .serializers import *
 from .permissions import *
 import requests
 from django.conf import settings
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
-import pytesseract
+try:
+    import pytesseract
+except ImportError:
+    pytesseract = None
 import re
-from rapidfuzz import fuzz, process
+try:
+    from rapidfuzz import fuzz, process
+except ImportError:
+    fuzz = None
+    process = None
 
 
 # Authentication Views
@@ -225,6 +235,8 @@ def slice_after_ordonnance(text: str) -> str:
 @permission_classes([IsAuthenticated])
 def scan_prescription(request):
     """OCR endpoint to extract medications from an uploaded prescription image."""
+    if cv2 is None or pytesseract is None or process is None:
+        return Response({"error": "OCR dependencies (cv2, pytesseract, rapidfuzz) are not installed."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     if 'file' not in request.FILES:
         return Response({"error": "No file uploaded"}, status=status.HTTP_400_BAD_REQUEST)
         

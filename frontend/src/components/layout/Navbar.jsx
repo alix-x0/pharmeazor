@@ -63,6 +63,7 @@ export default function Navbar() {
     const navLinks = [
         { name: t("home"), path: "/" },
         { name: t("interactions"), path: "/interactions" },
+        { name: t("ai_chat"), path: "/ai-chat" },
         { name: t("about"), path: "/about" },
     ];
 

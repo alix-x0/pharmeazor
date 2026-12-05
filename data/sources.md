@@ -12,11 +12,20 @@ This document records all data sources, document counts, URLs, collection dates,
 
 | Source | Official Status | Authority Rank (`SourceAuthority`) | Kept Docs in `data/outputs_data/` | Raw / Manifest Count | Source URL | Collection Date | Collection Method |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ANPP** (Agence Nationale des Produits Pharmaceutiques, Algeria) | **Official** (Algerian national authority) | `1` (`ANPP_RCP`) | **29** (`29` RCP) | `62` in `_MANIFESTE.csv` (from `234` in `anpp_inventory.json` per `anpp.log`) | `https://rcp.anpp.dz/` (PDFs at `https://rcp.anpp.dz/storage/rcp-pdfs/...`) | **10 November 2026** (`2026-11-10`, per project team; not yet stored inside JSON metadata) | **Manual** *(per project team; helper scripts also exist in `data/scrapers/anpp.py`, `s_anpp.py`, `run_anpp.py`)* |
+| **ANPP** (Agence Nationale des Produits Pharmaceutiques, Algeria) | **Official** (Algerian national authority) | `1` (`ANPP_RCP`) | **29** (`29` RCP) | `62` in `_MANIFESTE.csv` (from `234` in `anpp_inventory.json` per `anpp.log`) | `https://rcp.anpp.dz/` (PDFs at `https://rcp.anpp.dz/storage/rcp-pdfs/...`) | **10 November 2026** (`2026-11-10`, per project team; not yet stored inside JSON metadata) | **Manual** — official RCP PDFs were downloaded manually from `rcp.anpp.dz` and converted/indexed into JSON/MD (`data/scrapers/anpp.py`, `s_anpp.py`, `run_anpp.py` are auxiliary inventory/parsing helpers, not automated bypassing). |
 | **BDPM / ANSM** (Base de Données Publique des Médicaments, France) | **Official** (French national authority) | `3` (`INSTITUTIONNEL_ETRANGER`) | **865** (`433` RCP + `432` Notice) | `1,147` in `_MANIFESTE.csv` (`15,799` specialties in raw index per `rest.log`) | `https://base-donnees-publique.medicaments.gouv.fr/` (`/medicament/{CIS}/extrait`) | **10 November 2026** (`2026-11-10`, per project team; `rest.log` mtime `2026-11-15`; not yet stored inside JSON metadata) | **Script** (`data/scrapers/s_bdpm.py`, `run_rest.py`) using `CIS_bdpm.txt` / `CIS_COMPO_bdpm.txt` + HTML scraping. |
 | **DailyMed** (FDA / NLM Structured Product Labels, USA) | **Official** (US national authority) | `3` (`INSTITUTIONNEL_ETRANGER`) | **95** (`95` SPL Labels) | `111` in `_MANIFESTE.csv` | `https://dailymed.nlm.nih.gov/` (`services/v2/spls.json`, `spls/{setid}.xml`) | **10 November 2026** (`2026-11-10`, per project team; `rest.log` mtime `2026-11-15`; not yet stored inside JSON metadata) | **Script** (`data/scrapers/s_dailymed.py`, `run_rest.py`) via DailyMed v2 REST API + HL7 SPL XML parsing. |
 | **Pharm'Net DZ** (Algerian pharmaceutical register) | **Secondary** (Commercial / professional register) | `4` (`PROFESSIONNEL_ALGERIEN`) | **2,370** (`2,370` `fiche_produit`) | Not in `_MANIFESTE.csv` (`_summary.json` mtime `2026-11-27`) | `https://www.pharmnet-dz.com/` *(data fetched from Supabase PostgREST `https://yqhaaitrqqpvtcnomljm.supabase.co`)* | **10 November 2026** (`2026-11-10`, per project team; not yet stored inside JSON metadata) | **Script** (`data/scrapers/s_pharmnet.py`, `run_pharmnet.py`) via Supabase PostgREST API. |
 | **Ministère de l'Industrie Pharmaceutique — 2025 Registered List** (`backend/`) | **Official** (Algerian Ministry) | `2` (`NOMENCLATURE_OFFICIELLE`, in ontology) | `0` in RAG corpus (`599` CSV lines in `backend/`) | `599` lines in `backend/liste-des-medicaments-enrgistres-2025.csv` | **Not recorded** in repository | **Not recorded** (title states *"Année 2025 (en cours)"*) | **Not recorded** (used by Django backend, not part of `data/outputs_data/`). |
+
+### 1.1 `robots.txt` & Terms of Use Audit
+
+| Site / Source | `robots.txt` URL | Observed `robots.txt` Policy | Terms / Access Notes | Compliance Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **ANPP** | `https://rcp.anpp.dz/robots.txt` | `User-agent: *` / `Disallow:` (empty — no disallow rules) | Public Algerian regulatory RCP repository; RCP PDFs were collected **manually** (`data/scrapers/probe_anpp6.py` also checks `/robots.txt`). | **Compliant** |
+| **BDPM / ANSM** | `https://base-donnees-publique.medicaments.gouv.fr/robots.txt` | `User-agent: *` / `Allow: /` | French public open-data pharmaceutical database (`Licence Ouverte` / public government data); official `CIS_bdpm.txt` & `CIS_COMPO_bdpm.txt` + public monograph pages. | **Compliant** |
+| **DailyMed (NIH/NLM)** | `https://dailymed.nlm.nih.gov/robots.txt` | Returns HTML page (no `Disallow` directives) | US NLM/NIH public open REST API (`services/v2/spls.json` & `spls/{setid}.xml`) explicitly provided for programmatic access (public domain US government data). | **Compliant** |
+| **Pharm'Net DZ** | `https://www.pharmnet-dz.com/robots.txt` | `User-agent: *` / `Allow: /`; `Disallow:` `/administration`, `/admin-*`, `/mon-profil`, `/notifications`, `/tableau-de-bord`, `/connexion` | Public drug register pages are allowed; only private/admin routes are disallowed. No disallowed admin or authenticated routes were accessed. | **Compliant** |
 
 ---
 
@@ -81,9 +90,12 @@ Defined in `ai_api/Augmentation/knowledge_graph/ontology.py` (`InteractionSeveri
 
 ---
 
-## 4. Known Metadata & Reproducibility Gaps
+## 4. Known Metadata & Reproducibility Gaps & « Source absente » Policy
 
-1. **Missing `collection_date`:** `0 / 3,359` JSON documents in `data/outputs_data/` contain a `collection_date` or `date_collecte` field, so `KGEntity.collection_date` and `KGRelation.collection_date` evaluate to `None` during Knowledge Graph construction.
-2. **Pharm'Net Generic URLs:** All `2,370` Pharm'Net JSONs store `https://www.pharmnet-dz.com/` in the `url` field rather than product-specific URLs.
-3. **External Scraper Paths:** `data/scrapers/store.py`, `s_bdpm.py`, `run_anpp.py`, `run_pharmnet.py`, and `run_rest.py` hardcode `C:\data\...` paths outside the repository.
-4. **ANPP Naming Typo:** `data/scrapers/store.py` (line 22) refers to ANPP as *"Agence Nationale des Matieres Pharmaceutiques"* instead of *"Agence Nationale des Produits Pharmaceutiques"*.
+1. **Zero-Fabrication / « Source absente » Confirmation:** **Aucune donnée manquante n'est comblée de mémoire.**
+   - In corpus documentation (`data/sources.md`), unrecorded metadata (e.g., Ministère CSV collection date/URL, missing `collection_date`, missing ANSM Thésaurus version) is explicitly marked as *Not recorded* / *Missing* rather than inferred or invented.
+   - At runtime, both the Knowledge Graph pipeline (`ai_api/Augmentation/ask_orchestrator.py`, `ai_api/Augmentation/inference_rules.py` rules `R5_abstain` / `R6_abstain`, and `ai_api/Augmentation/rules.py` numeric verification) and the RAG pipeline (`ai_api/Augmentation/rag_pipeline.py`) strictly refuse to answer from LLM memory when no authoritative source fact or chunk is retrieved (*« source absente »*).
+2. **Missing `collection_date`:** `0 / 3,359` JSON documents in `data/outputs_data/` contain a `collection_date` or `date_collecte` field, so `KGEntity.collection_date` and `KGRelation.collection_date` evaluate to `None` during Knowledge Graph construction (chunk metadata falls back to `"not_recorded"` or `updated_at` if present).
+3. **Pharm'Net Generic URLs:** All `2,370` Pharm'Net JSONs store `https://www.pharmnet-dz.com/` in the `url` field rather than product-specific URLs.
+4. **External Scraper Paths:** `data/scrapers/store.py`, `s_bdpm.py`, `run_anpp.py`, `run_pharmnet.py`, and `run_rest.py` hardcode `C:\data\...` paths outside the repository.
+5. **ANPP Naming Typo:** `data/scrapers/store.py` (line 22) refers to ANPP as *"Agence Nationale des Matieres Pharmaceutiques"* instead of *"Agence Nationale des Produits Pharmaceutiques"*.

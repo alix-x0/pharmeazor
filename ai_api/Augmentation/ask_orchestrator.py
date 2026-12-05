@@ -56,7 +56,7 @@ STOPWORDS = {
 MAX_ENTITIES   = 10
 MAX_SUBGRAPH   = 80
 MAX_PATHS      = 40
-MAX_FACTS_LLM  = 40
+MAX_FACTS_LLM  = 20
 
 class QuestionRequest(BaseModel):
     question: str
@@ -90,18 +90,33 @@ def _resolve_entities(driver, keywords: list[str]) -> list[dict]:
     query = """
     UNWIND $terms AS term
     MATCH (n)
-    WHERE n.entity_type IN ['DRUG', 'ACTIVE_INGREDIENT']
+    WHERE n.entity_type IN ['DRUG', 'ACTIVE_INGREDIENT', 'THERAPEUTIC_CLASS', 'ATC_CLASS']
       AND toLower(coalesce(n.name, '')) CONTAINS term
-    RETURN DISTINCT coalesce(n.id, n.name) AS id,
-           coalesce(n.name, '')           AS name,
-           n.entity_type                  AS entity_type,
-           term                           AS matched_keyword
+    WITH DISTINCT coalesce(n.id, n.name) AS id,
+         coalesce(n.name, '')           AS name,
+         n.entity_type                  AS entity_type,
+         term                           AS matched_keyword
+    ORDER BY CASE WHEN toLower(name) = term THEN 0 ELSE 1 END,
+             size(name) ASC
+    RETURN id, name, entity_type, matched_keyword
     LIMIT $limit
     """
 
     with driver.session(database=os.environ.get("NEO4J_DATABASE", "neo4j")) as session:
-        rows = session.run(query, terms=keywords, limit=MAX_ENTITIES)
-        return [dict(r) for r in rows]
+        rows = [dict(r) for r in session.run(query, terms=keywords, limit=MAX_ENTITIES)]
+
+    # Prefer exact name matches per keyword so e.g. "doliprane" does not
+    # trigger R6_abstain by pulling every dosage/combination variant.
+    by_kw: dict[str, list[dict]] = {}
+    for row in rows:
+        kw = str(row.get("matched_keyword", "")).strip().casefold()
+        by_kw.setdefault(kw, []).append(row)
+
+    resolved: list[dict] = []
+    for kw, group in by_kw.items():
+        exact = [r for r in group if str(r.get("name", "")).strip().casefold() == kw]
+        resolved.extend(exact if exact else group)
+    return resolved
 
 
 
@@ -189,17 +204,21 @@ def _fetch_subgraph(driver, entity_ids: list[str]) -> tuple[list[dict], list[dic
 
 
 def _build_prompt(question: str, decision: dict) -> str:
+    def _short(text: str, limit: int = 200) -> str:
+        t = (text or "").strip()
+        return t if len(t) <= limit else t[:limit].rstrip() + "..."
+
     compact_facts = [
         {
             "subject":          f["subject"],
             "relation":         f["relation"],
             "object":           f["object"],
-            "description":      f.get("description", ""),
+            "description":      _short(f.get("description", "")),
             "source_doc":       f.get("source_doc"),
             "source_authority": f.get("source_authority"),
             "severity":         f.get("severity"),
         }
-        for f in decision["kept"]
+        for f in decision["kept"][:MAX_FACTS_LLM]
     ]
 
     compact_chains = [
@@ -216,7 +235,7 @@ def _build_prompt(question: str, decision: dict) -> str:
                     "subject":          h.get("subject"),
                     "relation":         h.get("relation"),
                     "object":           h.get("object"),
-                    "description":      h.get("description", ""),
+                    "description":      _short(h.get("description", "")),
                     "source_doc":       h.get("source_doc"),
                     "source_authority": h.get("source_authority"),
                     "severity":         h.get("severity"),
@@ -224,23 +243,23 @@ def _build_prompt(question: str, decision: dict) -> str:
                 for h in c.get("hops", [])
             ],
         }
-        for c in decision.get("chains", [])
+        for c in decision.get("chains", [])[:5]
     ]
     chain_conflicts = decision.get("chain_conflicts", [])
 
     return f"""Question : {question}
 
 FAITS AUTORISÉS — utilisé UNIQUEMENT ces faits, aucune connaissance externe :
-{json.dumps(compact_facts, ensure_ascii=False, indent=2)}
+{json.dumps(compact_facts, ensure_ascii=False)}
 
 CHAÎNES MULTI-ÉTAPES :
-{json.dumps(compact_chains, ensure_ascii=False, indent=2)}
+{json.dumps(compact_chains, ensure_ascii=False)}
 
 CONFLITS DÉTECTÉS :
-{json.dumps(decision["conflicts"], ensure_ascii=False, indent=2)}
+{json.dumps(decision["conflicts"], ensure_ascii=False)}
 
 CONFLITS DE CHAÎNES :
-{json.dumps(chain_conflicts, ensure_ascii=False, indent=2)}
+{json.dumps(chain_conflicts, ensure_ascii=False)}
 
 ABSTENTION : {decision["abstained"]} ({decision["reason"] or "aucune"})
 

@@ -300,5 +300,32 @@ class QdrantVectorStore:
         logger.info("Upserted %d points to Qdrant collection '%s'.", total, target)
         return total
 
+    def get_existing_point_ids(
+        self,
+        collection_name: Optional[str] = None,
+        page_size: int = 1000,
+    ) -> set[str]:
+        """Returns the set of point IDs currently stored in the Qdrant collection."""
+        client = self.get_client()
+        target = collection_name or self.config.collection_name
+        existing_ids: set[str] = set()
+        offset = None
+
+        while True:
+            records, next_offset = client.scroll(
+                collection_name=target,
+                limit=page_size,
+                offset=offset,
+                with_payload=False,
+                with_vectors=False,
+            )
+            for rec in records:
+                existing_ids.add(str(rec.id))
+            if next_offset is None:
+                break
+            offset = next_offset
+
+        return existing_ids
+
 
 default_store = QdrantVectorStore()

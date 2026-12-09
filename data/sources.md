@@ -82,11 +82,14 @@ Defined in `ai_api/Augmentation/knowledge_graph/ontology.py` (`InteractionSeveri
 ### 3.2 ANSM Thésaurus Version — Missing / Unverified
 
 > [!WARNING]
-> **Exact ANSM Thésaurus Version Not Found:**
+> **Exact ANSM Thésaurus Version Not Recorded (explicitly, not invented):**
 > - **No version number, publication date, URL, or source file** for the official *ANSM Thésaurus des interactions médicamenteuses* exists anywhere in the repository.
 > - `ontology.py` (line 11) only references *"ANSM Thésaurus 4-level classification (CDC §2)"* without specifying a version.
 > - `ai_api/Augmentation/knowledge_graph/entity_normalizer.py` uses the term `"Thesaurus"` exclusively for its internal synonym/ATC lookup dictionaries (`CANONICAL_DCIS`, `CANONICAL_ATC`, etc.), not the ANSM Thésaurus.
 > - Currently, the Knowledge Graph does **not** ingest the official ANSM Thésaurus dataset; `_extract_interactions` assigns `InteractionSeverity` by keyword matching on Section 4.5 (*Interactions*) of individual RCPs.
+> - This is now exported programmatically as `ai_api/provenance.py::THESAURUS_PROVENANCE`
+>   (`version: null`, `version_status: "not_recorded"`, `ingested: false`) so no report
+>   can silently claim a version that does not exist.
 
 ---
 
@@ -95,7 +98,10 @@ Defined in `ai_api/Augmentation/knowledge_graph/ontology.py` (`InteractionSeveri
 1. **Zero-Fabrication / « Source absente » Confirmation:** **Aucune donnée manquante n'est comblée de mémoire.**
    - In corpus documentation (`data/sources.md`), unrecorded metadata (e.g., Ministère CSV collection date/URL, missing `collection_date`, missing ANSM Thésaurus version) is explicitly marked as *Not recorded* / *Missing* rather than inferred or invented.
    - At runtime, both the Knowledge Graph pipeline (`ai_api/Augmentation/ask_orchestrator.py`, `ai_api/Augmentation/inference_rules.py` rules `R5_abstain` / `R6_abstain`, and `ai_api/Augmentation/rules.py` numeric verification) and the RAG pipeline (`ai_api/Augmentation/rag_pipeline.py`) strictly refuse to answer from LLM memory when no authoritative source fact or chunk is retrieved (*« source absente »*).
-2. **Missing `collection_date`:** `0 / 3,359` JSON documents in `data/outputs_data/` contain a `collection_date` or `date_collecte` field, so `KGEntity.collection_date` and `KGRelation.collection_date` evaluate to `None` during Knowledge Graph construction (chunk metadata falls back to `"not_recorded"` or `updated_at` if present).
+2. **`collection_date` — declared, not observed:** `0 / 3,359` JSON documents contain a real `collection_date` or `date_collecte` field.
+   - The **989 curated monographs** (ANPP, BDPM, DailyMed) receive the project-team **declared** date `2026-11-10` (`collection_date_precision: "declared_date"`).
+   - The **2,370 Pharm'Net product sheets** only carry an `updated_at` record timestamp; it is used as `collection_date` with `collection_date_precision: "record_updated_at"` (not labelled as a collection date).
+   - The resolution is applied at ingestion (`ai_api/provenance.py`) and documented in `data/outputs_data/_COLLECTION_DATES.json` and `evaluation/results/corpus_provenance.json`. Source JSON files are **not** rewritten.
 3. **Pharm'Net Generic URLs:** All `2,370` Pharm'Net JSONs store `https://www.pharmnet-dz.com/` in the `url` field rather than product-specific URLs.
 4. **External Scraper Paths:** `data/scrapers/store.py`, `s_bdpm.py`, `run_anpp.py`, `run_pharmnet.py`, and `run_rest.py` hardcode `C:\data\...` paths outside the repository.
 5. **ANPP Naming Typo:** `data/scrapers/store.py` (line 22) refers to ANPP as *"Agence Nationale des Matieres Pharmaceutiques"* instead of *"Agence Nationale des Produits Pharmaceutiques"*.

@@ -19,6 +19,7 @@ except ImportError:  # pragma: no cover - optional when running without Neo4j dr
     GraphDatabase = None  # type: ignore[assignment]
 
 from ai_api.Augmentation.inference_rules import apply_rules
+from ai_api.Augmentation.rule_metrics import merge_counters
 from ai_api.Augmentation.rules import apply_numeric_verification
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
@@ -343,6 +344,8 @@ async def ask_question(question: str) -> dict:
                 "blocked": False,
                 "unverified_claims": [],
                 "matched_claims": [],
+                "rule_counters": {},
+                "rule_stats": {},
             }
         )
         answer_text = numeric_verification["answer"]
@@ -374,6 +377,14 @@ async def ask_question(question: str) -> dict:
             "chains":               chains,
             "graph_path":           graph_path,
             "rules_applied":        decision["rules_applied"],
+            "rule_counters":        merge_counters(
+                decision.get("rule_counters", {}),
+                numeric_verification.get("rule_counters", {}),
+            ),
+            "rule_stats":           {
+                **decision.get("rule_stats", {}),
+                **numeric_verification.get("rule_stats", {}),
+            },
             "conflicts":            decision["conflicts"],
             "chain_conflicts":      chain_conflicts,
             "numeric_verification": numeric_verification,

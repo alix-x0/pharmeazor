@@ -182,6 +182,16 @@ class TestChunkingUnit(unittest.TestCase):
         self.assertEqual(qp["payload"]["source"], "anpp")
         self.assertEqual(qp["payload"]["content"], "Posologie test.")
 
+    def test_chunk_ids_include_strength_subfolder(self):
+        """Same name/content in 1_1/ and 4_4/ must not collide."""
+        a = generate_chunk_id(
+            "bdpm", 1, "X", "posology", 1, "same content", "01_d/1_1/001_X.json"
+        )
+        b = generate_chunk_id(
+            "bdpm", 1, "X", "posology", 1, "same content", "01_d/4_4/001_X.json"
+        )
+        self.assertNotEqual(a, b)
+
 
 class TestChunkingWithOutputsData(unittest.TestCase):
     """

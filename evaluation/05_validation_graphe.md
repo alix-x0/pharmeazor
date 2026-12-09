@@ -1,12 +1,18 @@
 # Knowledge Graph Citation & Semantic Validation Report
 
-**Date:** 2026-12-1  
-**Database:** Neo4j Knowledge Graph  
-**Corpus:** `data/outputs_data/` (`3,359` documents)  
+- **Date :** 2026-12-09
+- **Database :** Neo4j AuraDB (`fee6d659`) — benchmark live
+- **Corpus :** `data/outputs_data/` (`3,359` documents)
+
+> [!IMPORTANT]
+> **Le graphe de référence est Neo4j AuraDB** (ce document, sections 1–3) :
+> `15,287` nœuds / `111,145` relations. La base n'était pas joignable lors de la
+> régénération du 2026-12-09 (`getaddrinfo failed`), donc ces chiffres sont
+> repris du dernier relevé `evaluation/results/neo4j_graph_stats.json`.
 
 ---
 
-## 1. Knowledge Graph Statistics
+## 1. Knowledge Graph Statistics (Neo4j AuraDB)
 
 - **Total Nodes:** **15,287**
 - **Total Relations (Edges):** **111,145**
@@ -102,3 +108,19 @@ Each relation was checked against its `evidence_text` (or metadata provenance) a
 1. **Hyphen/bullet splitting (`re.split(r"[\n•\-\*]+", text)`):** Splits compound terms such as `anti-inflammatoires` (#13) and `Stevens-Johnson` (#27).
 2. **Corrupted `ACTIVE_INGREDIENT` extraction:** Extracts boilerplate phrases like `"Chaque comprimé contient"` (#20) and `"Chaque gélule contient / lactose"` (#26) as `ACTIVE_INGREDIENT` nodes.
 3. **Unfiltered headers & instructions in §4.8:** Extracts introductory lines (#14), pharmacotherapeutic class boilerplate (#16), management instructions (#28), and DailyMed table legends (#30) as `ADVERSE_EFFECT` entities.
+
+---
+
+## 4. Portée et date de la validation
+
+Les métriques « graphe » de `01` et `02` proviennent du relevé
+**Neo4j AuraDB du 2026-12-05** (`results/live_neo4j_vs_llm_results.json`,
+`nœuds = 15,287`, `relations = 111,145`). L'ingestion
+(`ai_api/Retrieval/knowledge_graph/ingest_neo4j.py`) écrit directement dans
+Neo4j via `GraphStorage` ; aucune mesure de graphe n'est reconstruite hors ligne.
+
+> [!NOTE]
+> Les `30` relations validées manuellement (section 2) proviennent de **Neo4j
+> AuraDB**. La base n'était pas joignable lors de la régénération
+> (`getaddrinfo failed`) : le relevé affiché est celui du 2026-12-05, pas une
+> nouvelle mesure. Toute réévaluation exige une instance accessible.

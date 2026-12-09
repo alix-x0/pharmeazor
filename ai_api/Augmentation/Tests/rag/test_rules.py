@@ -112,6 +112,7 @@ class TestRAGRules(unittest.TestCase):
             score=0.99,
             rank=1,
             content="Prendre 5000 mg par jour.",
+            header="[MÉDICAMENT: DOLIPRANE | SECTION: Posologie]",
             section_category="posology",
             metadata={"brand": "DOLIPRANE", "dci": "PARACÉTAMOL", "source": "non_officiel"},
         )
@@ -120,6 +121,7 @@ class TestRAGRules(unittest.TestCase):
             score=0.95,
             rank=2,
             content="Dose maximale : 3000 mg par jour.",
+            header="[MÉDICAMENT: DOLIPRANE | SECTION: Posologie]",
             section_category="posology",
             metadata={"brand": "DOLIPRANE", "dci": "PARACÉTAMOL", "source": "pharmnet"},
         )
@@ -167,6 +169,7 @@ class TestRAGRules(unittest.TestCase):
             score=0.95,
             rank=1,
             content="Dose maximale : 3000 mg par jour.",
+            header="[MÉDICAMENT: DOLIPRANE | SECTION: Posologie]",
             section_category="posology",
             metadata={"brand": "DOLIPRANE", "dci": "PARACÉTAMOL", "source": "pharmnet"},
         )

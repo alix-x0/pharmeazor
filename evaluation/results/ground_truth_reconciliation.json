@@ -1,0 +1,931 @@
+{
+  "corpus_files": 3359,
+  "gt_questions": 37,
+  "questions_exact": 27,
+  "questions_resolved": 37,
+  "source_status_counts": {
+    "exact": 37,
+    "sibling_same_dossier": 9,
+    "sibling_other_dossier": 1
+  },
+  "questions": [
+    {
+      "question_id": "N1-01",
+      "bloc": "N1",
+      "expected_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "status": "exact",
+          "resolved": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "candidates": [
+            "01_paracetamol/1_1/001_DOLIPRANE.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-03",
+      "bloc": "N1",
+      "expected_sources": [
+        "01_paracetamol/1_1/007_DOLIRHUME.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/2_2/083_DOLIRHUME.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/007_DOLIRHUME.json",
+          "status": "sibling_same_dossier",
+          "resolved": "01_paracetamol/2_2/083_DOLIRHUME.json",
+          "candidates": [
+            "01_paracetamol/2_2/083_DOLIRHUME.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-04",
+      "bloc": "N1",
+      "expected_sources": [
+        "10_tramadol/1_1/001_XAMADOL.json"
+      ],
+      "resolved_sources": [
+        "10_tramadol/2_2/036_XAMADOL.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "10_tramadol/1_1/001_XAMADOL.json",
+          "status": "sibling_same_dossier",
+          "resolved": "10_tramadol/2_2/036_XAMADOL.json",
+          "candidates": [
+            "10_tramadol/2_2/036_XAMADOL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-05",
+      "bloc": "N1",
+      "expected_sources": [
+        "03_diclofenac/1_1/001_BIOFENAC.json"
+      ],
+      "resolved_sources": [
+        "03_diclofenac/1_1/001_BIOFENAC.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "03_diclofenac/1_1/001_BIOFENAC.json",
+          "status": "exact",
+          "resolved": "03_diclofenac/1_1/001_BIOFENAC.json",
+          "candidates": [
+            "03_diclofenac/1_1/001_BIOFENAC.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-06",
+      "bloc": "N1",
+      "expected_sources": [
+        "24_metronidazole/1_1/002_FLAGYL.json"
+      ],
+      "resolved_sources": [
+        "24_metronidazole/1_1/002_FLAGYL.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "24_metronidazole/1_1/002_FLAGYL.json",
+          "status": "exact",
+          "resolved": "24_metronidazole/1_1/002_FLAGYL.json",
+          "candidates": [
+            "24_metronidazole/1_1/002_FLAGYL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-08",
+      "bloc": "N1",
+      "expected_sources": [
+        "32_losartan/1_1/001_LAZARTAN.json"
+      ],
+      "resolved_sources": [
+        "32_losartan/1_1/001_LAZARTAN.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "32_losartan/1_1/001_LAZARTAN.json",
+          "status": "exact",
+          "resolved": "32_losartan/1_1/001_LAZARTAN.json",
+          "candidates": [
+            "32_losartan/1_1/001_LAZARTAN.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-09",
+      "bloc": "N1",
+      "expected_sources": [
+        "34_bisoprolol/1_1/001_DETENSIEL.json"
+      ],
+      "resolved_sources": [
+        "34_bisoprolol/1_1/001_DETENSIEL.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "34_bisoprolol/1_1/001_DETENSIEL.json",
+          "status": "exact",
+          "resolved": "34_bisoprolol/1_1/001_DETENSIEL.json",
+          "candidates": [
+            "34_bisoprolol/1_1/001_DETENSIEL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-12",
+      "bloc": "N1",
+      "expected_sources": [
+        "37_hydrochlorothiazide/1_1/001_CO-IRBEZART.json"
+      ],
+      "resolved_sources": [
+        "37_hydrochlorothiazide/2_2/039_CO-IRBEZART.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "37_hydrochlorothiazide/1_1/001_CO-IRBEZART.json",
+          "status": "sibling_same_dossier",
+          "resolved": "37_hydrochlorothiazide/2_2/039_CO-IRBEZART.json",
+          "candidates": [
+            "37_hydrochlorothiazide/2_2/039_CO-IRBEZART.json",
+            "37_hydrochlorothiazide/2_2/056_CO-IRBEZART 300MG+12.5MG.json",
+            "37_hydrochlorothiazide/2_2/111_CO-IRBEZART.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N1-13",
+      "bloc": "N1",
+      "expected_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+      ],
+      "resolved_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "status": "exact",
+          "resolved": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "candidates": [
+            "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-01",
+      "bloc": "N2",
+      "expected_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+        "02_ibuprofene/3_3/001_ibuprofen-tablet.json"
+      ],
+      "resolved_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+        "02_ibuprofene/3_3/001_ibuprofen-tablet.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "status": "exact",
+          "resolved": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "candidates": [
+            "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+          ]
+        },
+        {
+          "expected": "02_ibuprofene/3_3/001_ibuprofen-tablet.json",
+          "status": "exact",
+          "resolved": "02_ibuprofene/3_3/001_ibuprofen-tablet.json",
+          "candidates": [
+            "02_ibuprofene/3_3/001_ibuprofen-tablet.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-02",
+      "bloc": "N2",
+      "expected_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json",
+        "01_paracetamol/3_3/003_pain-relief-acetaminophen-tablet-coated.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json",
+        "01_paracetamol/3_3/003_pain-relief-acetaminophen-tablet-coated.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "status": "exact",
+          "resolved": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "candidates": [
+            "01_paracetamol/1_1/001_DOLIPRANE.json"
+          ]
+        },
+        {
+          "expected": "01_paracetamol/3_3/003_pain-relief-acetaminophen-tablet-coated.json",
+          "status": "exact",
+          "resolved": "01_paracetamol/3_3/003_pain-relief-acetaminophen-tablet-coated.json",
+          "candidates": [
+            "01_paracetamol/3_3/003_pain-relief-acetaminophen-tablet-coated.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-03",
+      "bloc": "N2",
+      "expected_sources": [
+        "27_amlodipine/1_1/002_MIBRAL.json",
+        "27_amlodipine/4_4/003_amlodipine-viatris-generiques-10-mg-gelule.json"
+      ],
+      "resolved_sources": [
+        "27_amlodipine/1_1/002_MIBRAL.json",
+        "27_amlodipine/4_4/003_amlodipine-viatris-generiques-10-mg-gelule.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "27_amlodipine/1_1/002_MIBRAL.json",
+          "status": "exact",
+          "resolved": "27_amlodipine/1_1/002_MIBRAL.json",
+          "candidates": [
+            "27_amlodipine/1_1/002_MIBRAL.json"
+          ]
+        },
+        {
+          "expected": "27_amlodipine/4_4/003_amlodipine-viatris-generiques-10-mg-gelule.json",
+          "status": "exact",
+          "resolved": "27_amlodipine/4_4/003_amlodipine-viatris-generiques-10-mg-gelule.json",
+          "candidates": [
+            "27_amlodipine/4_4/003_amlodipine-viatris-generiques-10-mg-gelule.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-04",
+      "bloc": "N2",
+      "expected_sources": [
+        "24_metronidazole/1_1/002_FLAGYL.json",
+        "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json"
+      ],
+      "resolved_sources": [
+        "24_metronidazole/1_1/002_FLAGYL.json",
+        "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "24_metronidazole/1_1/002_FLAGYL.json",
+          "status": "exact",
+          "resolved": "24_metronidazole/1_1/002_FLAGYL.json",
+          "candidates": [
+            "24_metronidazole/1_1/002_FLAGYL.json"
+          ]
+        },
+        {
+          "expected": "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json",
+          "status": "exact",
+          "resolved": "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json",
+          "candidates": [
+            "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-05",
+      "bloc": "N2",
+      "expected_sources": [
+        "34_bisoprolol/1_1/001_DETENSIEL.json",
+        "34_bisoprolol/4_4/031_bisoprolol-ref-10-mg-comprime-pellicule-secable.json"
+      ],
+      "resolved_sources": [
+        "34_bisoprolol/1_1/001_DETENSIEL.json",
+        "34_bisoprolol/4_4/031_bisoprolol-ref-10-mg-comprime-pellicule-secable.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "34_bisoprolol/1_1/001_DETENSIEL.json",
+          "status": "exact",
+          "resolved": "34_bisoprolol/1_1/001_DETENSIEL.json",
+          "candidates": [
+            "34_bisoprolol/1_1/001_DETENSIEL.json"
+          ]
+        },
+        {
+          "expected": "34_bisoprolol/4_4/031_bisoprolol-ref-10-mg-comprime-pellicule-secable.json",
+          "status": "exact",
+          "resolved": "34_bisoprolol/4_4/031_bisoprolol-ref-10-mg-comprime-pellicule-secable.json",
+          "candidates": [
+            "34_bisoprolol/4_4/031_bisoprolol-ref-10-mg-comprime-pellicule-secable.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-06",
+      "bloc": "N2",
+      "expected_sources": [
+        "17_ceftriaxone/4_4/001_ceftriaxone-viatris-500-mg-5-ml-poudre-et-solvant-pour-solut.json",
+        "17_ceftriaxone/3_3/001_ceftriaxone-injection-powder-for-solution-ceftriaxone-inject.json"
+      ],
+      "resolved_sources": [
+        "17_ceftriaxone/4_4/001_ceftriaxone-viatris-500-mg-5-ml-poudre-et-solvant-pour-solut.json",
+        "17_ceftriaxone/3_3/001_ceftriaxone-injection-powder-for-solution-ceftriaxone-inject.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "17_ceftriaxone/4_4/001_ceftriaxone-viatris-500-mg-5-ml-poudre-et-solvant-pour-solut.json",
+          "status": "exact",
+          "resolved": "17_ceftriaxone/4_4/001_ceftriaxone-viatris-500-mg-5-ml-poudre-et-solvant-pour-solut.json",
+          "candidates": [
+            "17_ceftriaxone/4_4/001_ceftriaxone-viatris-500-mg-5-ml-poudre-et-solvant-pour-solut.json"
+          ]
+        },
+        {
+          "expected": "17_ceftriaxone/3_3/001_ceftriaxone-injection-powder-for-solution-ceftriaxone-inject.json",
+          "status": "exact",
+          "resolved": "17_ceftriaxone/3_3/001_ceftriaxone-injection-powder-for-solution-ceftriaxone-inject.json",
+          "candidates": [
+            "17_ceftriaxone/3_3/001_ceftriaxone-injection-powder-for-solution-ceftriaxone-inject.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-07",
+      "bloc": "N2",
+      "expected_sources": [
+        "13_amoxicilline/4_4/003_amoxicilline-krka-1-g-comprime-dispersible-secable.json",
+        "13_amoxicilline/4_4/001_amoxicilline-acide-clavulanique-almus-500-mg-62-5-mg-adultes.json"
+      ],
+      "resolved_sources": [
+        "13_amoxicilline/4_4/003_amoxicilline-krka-1-g-comprime-dispersible-secable.json",
+        "14_amoxicilline-acide-clavulanique/4_4/001_amoxicilline-acide-clavulanique-almus-500-mg-62-5-mg-adultes.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "13_amoxicilline/4_4/003_amoxicilline-krka-1-g-comprime-dispersible-secable.json",
+          "status": "exact",
+          "resolved": "13_amoxicilline/4_4/003_amoxicilline-krka-1-g-comprime-dispersible-secable.json",
+          "candidates": [
+            "13_amoxicilline/4_4/003_amoxicilline-krka-1-g-comprime-dispersible-secable.json"
+          ]
+        },
+        {
+          "expected": "13_amoxicilline/4_4/001_amoxicilline-acide-clavulanique-almus-500-mg-62-5-mg-adultes.json",
+          "status": "sibling_other_dossier",
+          "resolved": "14_amoxicilline-acide-clavulanique/4_4/001_amoxicilline-acide-clavulanique-almus-500-mg-62-5-mg-adultes.json",
+          "candidates": [
+            "14_amoxicilline-acide-clavulanique/4_4/001_amoxicilline-acide-clavulanique-almus-500-mg-62-5-mg-adultes.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-08",
+      "bloc": "N2",
+      "expected_sources": [
+        "22_doxycycline/4_4/001_doxycycline-arrow-lab-100-mg-comprime-secable.json",
+        "22_doxycycline/3_3/001_doxycycline-tablet.json"
+      ],
+      "resolved_sources": [
+        "22_doxycycline/4_4/001_doxycycline-arrow-lab-100-mg-comprime-secable.json",
+        "22_doxycycline/3_3/001_doxycycline-tablet.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "22_doxycycline/4_4/001_doxycycline-arrow-lab-100-mg-comprime-secable.json",
+          "status": "exact",
+          "resolved": "22_doxycycline/4_4/001_doxycycline-arrow-lab-100-mg-comprime-secable.json",
+          "candidates": [
+            "22_doxycycline/4_4/001_doxycycline-arrow-lab-100-mg-comprime-secable.json"
+          ]
+        },
+        {
+          "expected": "22_doxycycline/3_3/001_doxycycline-tablet.json",
+          "status": "exact",
+          "resolved": "22_doxycycline/3_3/001_doxycycline-tablet.json",
+          "candidates": [
+            "22_doxycycline/3_3/001_doxycycline-tablet.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-09",
+      "bloc": "N2",
+      "expected_sources": [
+        "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json",
+        "39_spironolactone/3_3/001_spironolactone-tablet-film-coated.json"
+      ],
+      "resolved_sources": [
+        "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json",
+        "39_spironolactone/3_3/001_spironolactone-tablet-film-coated.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json",
+          "status": "exact",
+          "resolved": "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json",
+          "candidates": [
+            "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json"
+          ]
+        },
+        {
+          "expected": "39_spironolactone/3_3/001_spironolactone-tablet-film-coated.json",
+          "status": "exact",
+          "resolved": "39_spironolactone/3_3/001_spironolactone-tablet-film-coated.json",
+          "candidates": [
+            "39_spironolactone/3_3/001_spironolactone-tablet-film-coated.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N2-10",
+      "bloc": "N2",
+      "expected_sources": [
+        "06_acide-acetylsalicylique/3_3/003_aspirin-tablet-film-coated.json"
+      ],
+      "resolved_sources": [
+        "06_acide-acetylsalicylique/3_3/003_aspirin-tablet-film-coated.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "06_acide-acetylsalicylique/3_3/003_aspirin-tablet-film-coated.json",
+          "status": "exact",
+          "resolved": "06_acide-acetylsalicylique/3_3/003_aspirin-tablet-film-coated.json",
+          "candidates": [
+            "06_acide-acetylsalicylique/3_3/003_aspirin-tablet-film-coated.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-01",
+      "bloc": "N3",
+      "expected_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "status": "exact",
+          "resolved": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "candidates": [
+            "01_paracetamol/1_1/001_DOLIPRANE.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-02",
+      "bloc": "N3",
+      "expected_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+      ],
+      "resolved_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "status": "exact",
+          "resolved": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "candidates": [
+            "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-04",
+      "bloc": "N3",
+      "expected_sources": [
+        "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json"
+      ],
+      "resolved_sources": [
+        "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json",
+          "status": "exact",
+          "resolved": "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json",
+          "candidates": [
+            "39_spironolactone/4_4/001_spironolactone-viatris-75-mg-comprime-pellicule.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-05",
+      "bloc": "N3",
+      "expected_sources": [
+        "34_bisoprolol/1_1/001_DETENSIEL.json"
+      ],
+      "resolved_sources": [
+        "34_bisoprolol/1_1/001_DETENSIEL.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "34_bisoprolol/1_1/001_DETENSIEL.json",
+          "status": "exact",
+          "resolved": "34_bisoprolol/1_1/001_DETENSIEL.json",
+          "candidates": [
+            "34_bisoprolol/1_1/001_DETENSIEL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-06",
+      "bloc": "N3",
+      "expected_sources": [
+        "01_paracetamol/1_1/007_DOLIRHUME.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/2_2/083_DOLIRHUME.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/007_DOLIRHUME.json",
+          "status": "sibling_same_dossier",
+          "resolved": "01_paracetamol/2_2/083_DOLIRHUME.json",
+          "candidates": [
+            "01_paracetamol/2_2/083_DOLIRHUME.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-07",
+      "bloc": "N3",
+      "expected_sources": [
+        "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json"
+      ],
+      "resolved_sources": [
+        "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json",
+          "status": "exact",
+          "resolved": "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json",
+          "candidates": [
+            "24_metronidazole/4_4/001_metronidazole-arrow-500-mg-comprime-pellicule-secable.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-08",
+      "bloc": "N3",
+      "expected_sources": [
+        "30_ramipril/4_4/001_ramipril-arrow-generiques-10-mg-comprime-secable.json"
+      ],
+      "resolved_sources": [
+        "30_ramipril/4_4/001_ramipril-arrow-generiques-10-mg-comprime-secable.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "30_ramipril/4_4/001_ramipril-arrow-generiques-10-mg-comprime-secable.json",
+          "status": "exact",
+          "resolved": "30_ramipril/4_4/001_ramipril-arrow-generiques-10-mg-comprime-secable.json",
+          "candidates": [
+            "30_ramipril/4_4/001_ramipril-arrow-generiques-10-mg-comprime-secable.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-09",
+      "bloc": "N3",
+      "expected_sources": [
+        "10_tramadol/1_1/001_XAMADOL.json"
+      ],
+      "resolved_sources": [
+        "10_tramadol/2_2/036_XAMADOL.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "10_tramadol/1_1/001_XAMADOL.json",
+          "status": "sibling_same_dossier",
+          "resolved": "10_tramadol/2_2/036_XAMADOL.json",
+          "candidates": [
+            "10_tramadol/2_2/036_XAMADOL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-10",
+      "bloc": "N3",
+      "expected_sources": [
+        "32_losartan/1_1/001_LAZARTAN.json"
+      ],
+      "resolved_sources": [
+        "32_losartan/1_1/001_LAZARTAN.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "32_losartan/1_1/001_LAZARTAN.json",
+          "status": "exact",
+          "resolved": "32_losartan/1_1/001_LAZARTAN.json",
+          "candidates": [
+            "32_losartan/1_1/001_LAZARTAN.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "N3-11",
+      "bloc": "N3",
+      "expected_sources": [
+        "10_tramadol/1_1/001_XAMADOL.json"
+      ],
+      "resolved_sources": [
+        "10_tramadol/2_2/036_XAMADOL.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "10_tramadol/1_1/001_XAMADOL.json",
+          "status": "sibling_same_dossier",
+          "resolved": "10_tramadol/2_2/036_XAMADOL.json",
+          "candidates": [
+            "10_tramadol/2_2/036_XAMADOL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-01",
+      "bloc": "TR",
+      "expected_sources": [
+        "27_amlodipine/1_1/002_MIBRAL.json",
+        "27_amlodipine/1_1/004_MIBRAVAL.json"
+      ],
+      "resolved_sources": [
+        "27_amlodipine/1_1/002_MIBRAL.json",
+        "27_amlodipine/2_2/087_MIBRAVAL.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "27_amlodipine/1_1/002_MIBRAL.json",
+          "status": "exact",
+          "resolved": "27_amlodipine/1_1/002_MIBRAL.json",
+          "candidates": [
+            "27_amlodipine/1_1/002_MIBRAL.json"
+          ]
+        },
+        {
+          "expected": "27_amlodipine/1_1/004_MIBRAVAL.json",
+          "status": "sibling_same_dossier",
+          "resolved": "27_amlodipine/2_2/087_MIBRAVAL.json",
+          "candidates": [
+            "27_amlodipine/2_2/087_MIBRAVAL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-02",
+      "bloc": "TR",
+      "expected_sources": [
+        "27_amlodipine/1_1/002_MIBRAL.json"
+      ],
+      "resolved_sources": [
+        "27_amlodipine/1_1/002_MIBRAL.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "27_amlodipine/1_1/002_MIBRAL.json",
+          "status": "exact",
+          "resolved": "27_amlodipine/1_1/002_MIBRAL.json",
+          "candidates": [
+            "27_amlodipine/1_1/002_MIBRAL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-03",
+      "bloc": "TR",
+      "expected_sources": [
+        "33_valsartan/1_1/001_EXFORGE.json"
+      ],
+      "resolved_sources": [
+        "33_valsartan/2_2/086_EXFORGE.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "33_valsartan/1_1/001_EXFORGE.json",
+          "status": "sibling_same_dossier",
+          "resolved": "33_valsartan/2_2/086_EXFORGE.json",
+          "candidates": [
+            "33_valsartan/2_2/086_EXFORGE.json",
+            "33_valsartan/2_2/094_EXFORGE.json",
+            "33_valsartan/2_2/113_EXFORGE.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-04",
+      "bloc": "TR",
+      "expected_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "status": "exact",
+          "resolved": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "candidates": [
+            "01_paracetamol/1_1/001_DOLIPRANE.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-05",
+      "bloc": "TR",
+      "expected_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/1_1/001_DOLIPRANE.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "status": "exact",
+          "resolved": "01_paracetamol/1_1/001_DOLIPRANE.json",
+          "candidates": [
+            "01_paracetamol/1_1/001_DOLIPRANE.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-06",
+      "bloc": "TR",
+      "expected_sources": [
+        "24_metronidazole/1_1/002_FLAGYL.json"
+      ],
+      "resolved_sources": [
+        "24_metronidazole/1_1/002_FLAGYL.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "24_metronidazole/1_1/002_FLAGYL.json",
+          "status": "exact",
+          "resolved": "24_metronidazole/1_1/002_FLAGYL.json",
+          "candidates": [
+            "24_metronidazole/1_1/002_FLAGYL.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-07",
+      "bloc": "TR",
+      "expected_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+      ],
+      "resolved_sources": [
+        "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+      ],
+      "in_corpus_exact": true,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "status": "exact",
+          "resolved": "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json",
+          "candidates": [
+            "02_ibuprofene/4_4/001_ibuprofene-biogaran-conseil-400-mg-comprime-pellicule.json"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "TR-08",
+      "bloc": "TR",
+      "expected_sources": [
+        "01_paracetamol/1_1/007_DOLIRHUME.json"
+      ],
+      "resolved_sources": [
+        "01_paracetamol/2_2/083_DOLIRHUME.json"
+      ],
+      "in_corpus_exact": false,
+      "in_corpus_resolved": true,
+      "entries": [
+        {
+          "expected": "01_paracetamol/1_1/007_DOLIRHUME.json",
+          "status": "sibling_same_dossier",
+          "resolved": "01_paracetamol/2_2/083_DOLIRHUME.json",
+          "candidates": [
+            "01_paracetamol/2_2/083_DOLIRHUME.json"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -123,7 +123,16 @@ class TestBM25Filters(unittest.TestCase):
 
         self.assertEqual(hit.chunk_id, "missing-metadata")
         self.assertEqual(hit.section_category, "other")
-        self.assertEqual(hit.metadata, {"source": None, "brand": None, "dci": None})
+        self.assertEqual(
+            hit.metadata,
+            {
+                "source": None,
+                "brand": None,
+                "dci": None,
+                "file_name": None,
+                "dossier": None,
+            },
+        )
 
     def test_filtered_results_keep_relevance_order_and_rerank_contiguously(self):
         hits = self.retriever.search(

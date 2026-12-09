@@ -95,8 +95,11 @@ class TestRowsToFacts(unittest.TestCase):
         row["r1_props"] = "invalid"
         row["r2_props"] = ["invalid"]
         facts = rows_to_facts([row])
-        self.assertEqual(len(facts), 1)
+        # Both hops are emitted from the row; invalid props only empty the
+        # provenance fields, they do not suppress the relationship itself.
+        self.assertEqual(len(facts), 2)
         self.assertIsNone(facts[0]["source_doc"])
+        self.assertIsNone(facts[1]["source_doc"])
 
 
 class TestDedupeKeepBest(unittest.TestCase):

@@ -133,9 +133,10 @@ class DrugRAGPipeline:
         dense_retriever: Optional[DenseRetriever] = None,
         hybrid_retriever: Optional[RRFFusion] = None,
         bm25_index_path: Optional[Union[str, Path]] = None,
-        rrf_k: int = 60,
-        dense_weight: float = 1.0,
+        rrf_k: int = 5,
+        dense_weight: float = 2.0,
         bm25_weight: float = 1.0,
+        candidate_multiplier: int = 4,
     ):
         self.embedder = embedder or default_embedder
         self.vector_store = vector_store or default_store
@@ -150,10 +151,12 @@ class DrugRAGPipeline:
         self.rrf_k = rrf_k
         self.dense_weight = dense_weight
         self.bm25_weight = bm25_weight
+        self.candidate_multiplier = candidate_multiplier
         self.hybrid_retriever = hybrid_retriever or RRFFusion(
             retrievers=[self.dense_retriever, self.bm25_retriever],
             k=self.rrf_k,
             weights=[self.dense_weight, self.bm25_weight],
+            candidate_multiplier=self.candidate_multiplier,
         )
 
     def index_chunks(
@@ -360,6 +363,7 @@ class DrugRAGPipeline:
                     dense_weight if dense_weight is not None else self.dense_weight,
                     bm25_weight if bm25_weight is not None else self.bm25_weight,
                 ],
+                candidate_multiplier=self.candidate_multiplier,
             )
 
         raise ValueError(f"Unknown retrieval mode '{mode}'. Expected 'hybrid', 'semantic', or 'bm25'.")
@@ -502,9 +506,10 @@ def _run_cli() -> None:
     search_parser.add_argument("--category", type=str, default=None, help="Filter by section category")
     search_parser.add_argument("--source", type=str, default=None, help="Filter by source")
     search_parser.add_argument("--brand", type=str, default=None, help="Filter by brand")
-    search_parser.add_argument("--dense-weight", type=float, default=1.0, help="RRF weight for BGE-M3 dense")
+    search_parser.add_argument("--dense-weight", type=float, default=2.0, help="RRF weight for BGE-M3 dense")
     search_parser.add_argument("--bm25-weight", type=float, default=1.0, help="RRF weight for BM25")
-    search_parser.add_argument("--rrf-k", type=int, default=60, help="RRF smoothing constant k")
+    search_parser.add_argument("--rrf-k", type=int, default=5, help="RRF smoothing constant k")
+    search_parser.add_argument("--candidate-multiplier", type=int, default=4, help="Candidate pool multiplier before fusion")
     search_parser.add_argument("--path", type=str, default=None, help="Local disk storage path for Qdrant")
     search_parser.add_argument("--url", type=str, default=None, help="Qdrant server URL")
     search_parser.add_argument("--bm25-path", type=str, default=None, help="Directory of persisted BM25 index")
@@ -553,6 +558,7 @@ def _run_cli() -> None:
             embedder=default_embedder,
             vector_store=custom_store,
             bm25_index_path=args.bm25_path,
+            candidate_multiplier=args.candidate_multiplier,
         )
         results = pipeline.search(
             query=args.query,

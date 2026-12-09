@@ -112,8 +112,9 @@ class AugmentedRAG:
         abstain_on_empty: bool = True,
         extra_rules: Optional[Sequence[str]] = None,
         max_chars_per_hit: Optional[int] = None,
-        rrf_k: int = 60,
+        rrf_k: int = 5,
         rrf_weights: Optional[Sequence[float]] = None,
+        candidate_multiplier: int = 4,
     ):
         self.keyword_retriever = keyword_retriever
         self.semantic_retriever = semantic_retriever
@@ -124,7 +125,8 @@ class AugmentedRAG:
             self.hybrid_retriever = RRFFusion(
                 [keyword_retriever, semantic_retriever],
                 k=rrf_k,
-                weights=rrf_weights,
+                weights=list(rrf_weights) if rrf_weights is not None else [1.0, 2.0],
+                candidate_multiplier=candidate_multiplier,
             )
         else:
             self.hybrid_retriever = None

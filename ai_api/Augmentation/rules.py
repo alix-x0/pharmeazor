@@ -8,6 +8,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence
 
 from ai_api.Augmentation.inference_rules import normalize_source_authority
+from ai_api.Augmentation.rule_metrics import new_counters, record
 from ai_api.Retrieval.base import SearchHit
 
 DEFAULT_SYSTEM_HEADER = (
@@ -90,7 +91,17 @@ _ABSTENTION_MARKERS: tuple[str, ...] = (
 )
 
 _FRENCH_HINT_RE = re.compile(
-    r"[àâäçéèêëîïôöùûüÿœæ]|\b(quel|quelle|quels|quelles|chez|dans|pour|avec|sans|posologie|médicament|est-ce|peut-on)\b",
+    # Accented characters are a strong signal, but many clinical answers are
+    # written without accents (``Dose maximale : 6000 mg par jour.``). The
+    # function-word list below keeps those answers from being misclassified as
+    # English, which would make the numeric rule emit an English block message.
+    r"[àâäçéèêëîïôöùûüÿœæ]"
+    r"|\b(quel|quelle|quels|quelles|chez|dans|pour|avec|sans|posologie|"
+    r"médicament|medicament|est-ce|peut-on|par|jour|jours|"
+    r"prise|traitement|adulte|enfant|maximale|quotidienne|recommandee|"
+    r"recommandé|recommandée|doit|peut|sont|etre|être|cette|fois|pendant|"
+    r"selon|apres|après|avant|contre|sous|les|des|une|est|ne|pas|que|qui|"
+    r"sur|aux|du|au|le|la)\b",
     re.IGNORECASE,
 )
 _ARABIC_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
@@ -226,6 +237,15 @@ def apply_numeric_verification(
     Block and flag any answer containing numeric claims absent from the cited evidence.
     """
     check = verify_numeric_claims(answer, evidence)
+    counters = new_counters()
+    record(counters, "NUMERIC_VERIFY")
+    rule_stats = {
+        "NUMERIC_VERIFY": {
+            "claims": len(check["claims"]),
+            "unverified": len(check["unverified"]),
+            "blocked": 0,
+        }
+    }
     if check["verified"]:
         return {
             "answer": answer,
@@ -233,9 +253,12 @@ def apply_numeric_verification(
             "blocked": False,
             "unverified_claims": [],
             "matched_claims": check["matched"],
+            "rule_counters": counters,
+            "rule_stats": rule_stats,
         }
 
     lang = language or detect_language(answer)
+    rule_stats["NUMERIC_VERIFY"]["blocked"] = 1
     flagged = ", ".join(check["unverified"])
     if lang == "fr":
         blocked_answer = (
@@ -262,6 +285,8 @@ def apply_numeric_verification(
         "blocked": True,
         "unverified_claims": check["unverified"],
         "matched_claims": check["matched"],
+        "rule_counters": counters,
+        "rule_stats": rule_stats,
     }
 
 
@@ -271,6 +296,8 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
     sources, and detect cross-source numeric disagreements per product/section.
     """
     rules_applied: List[str] = []
+    counters = new_counters()
+    rule_stats: Dict[str, Dict[str, Any]] = {}
     ranked_entries: List[tuple[tuple[int, int, float], SearchHit, Dict[str, Any]]] = []
     dropped_hits: List[SearchHit] = []
 
@@ -298,6 +325,11 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
     rules_applied.append(
         f"RAG_R1_authority: kept {len(ranked_hits)} hit(s), dropped {len(dropped_hits)} unofficial hit(s)"
     )
+    record(counters, "RAG_R1_authority")
+    rule_stats["RAG_R1_authority"] = {
+        "kept": len(ranked_hits),
+        "dropped": len(dropped_hits),
+    }
 
     # Cross-source conflict detection on numeric values per (product, section)
     grouped: Dict[tuple[str, str], List[tuple[SearchHit, Dict[str, Any], List[str]]]] = {}
@@ -365,10 +397,14 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
     rules_applied.append(
         f"RAG_R2_conflicts: detected {len(conflicts)} cross-source conflict(s)"
     )
+    record(counters, "RAG_R2_conflicts")
+    rule_stats["RAG_R2_conflicts"] = {"conflicts": len(conflicts)}
 
     abstained = len(ranked_hits) == 0
     reason = "no_authoritative_hits" if abstained else None
     if abstained:
+        record(counters, "RAG_R3_abstain_no_authoritative_hit")
+        rule_stats["RAG_R3_abstain_no_authoritative_hit"] = {"kept": 0}
         rules_applied.append("RAG_R3_abstain: no authoritative hits available")
 
     return {
@@ -379,6 +415,8 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
         "abstained": abstained,
         "reason": reason,
         "rules_applied": rules_applied,
+        "rule_counters": counters,
+        "rule_stats": rule_stats,
     }
 
 

@@ -49,6 +49,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, Iterable, Iterator, List, Optional, Set, Tuple, Union
 
+from ai_api.provenance import annotate_collection_date
+
 logger = logging.getLogger(__name__)
 
 # Default paths - points to official outputs_data (40 DCIs, 989 monographs)
@@ -548,13 +550,15 @@ class DrugChunker:
         doc: Dict[str, Any],
         dossier: Optional[str] = None,
         file_name: Optional[str] = None,
+        source_path: Optional[str] = None,
     ) -> List[DrugChunk]:
         """
         Chunks an individual document according to its source, type, and sections.
         """
+        doc = annotate_collection_date(dict(doc))
         source = (doc.get("source") or "unknown").lower()
         source_priority = int(SOURCE_PRIORITIES.get(source) or doc.get("source_priority") or 4)
-        collection_date = doc.get("collection_date") or doc.get("date_collecte") or doc.get("updated_at") or ""
+        collection_date = doc.get("collection_date") or ""
         drug_id = doc.get("drug_id")
         brand = (doc.get("brand") or doc.get("title") or "").strip()
         dci = (doc.get("dci") or "").strip()
@@ -564,6 +568,15 @@ class DrugChunker:
         language = doc.get("language") or "fr"
         doc_dossier = dossier or doc.get("dossier") or ""
         doc_file_name = file_name or doc.get("file_name") or ""
+        # Include the strength subfolder in the chunk-ID scope. Otherwise two
+        # same-named files in 1_1/ and 4_4/ with identical content collide and
+        # Qdrant silently collapses them on upsert (216 collisions in the
+        # current index). ``source_path`` is not shown to end users.
+        doc_source_path = (
+            source_path
+            or doc.get("source_path")
+            or f"{doc_dossier}/{doc_file_name}".strip("/")
+        )
 
         # Determine dosage and pharmaceutical form from document fields
         form = doc.get("form") or ""
@@ -629,7 +642,7 @@ class DrugChunker:
 
                     full_text = f"{header}\n\n{part_content}" if header else part_content
 
-                    chunk_id = generate_chunk_id(source, drug_id, brand, sec_key, part_idx, part_content, doc_file_name)
+                    chunk_id = generate_chunk_id(source, drug_id, brand, sec_key, part_idx, part_content, doc_source_path)
 
                     metadata: Dict[str, Any] = {
                         "drug_id": drug_id,
@@ -647,6 +660,9 @@ class DrugChunker:
                         "language": language,
                         "dossier": doc_dossier,
                         "file_name": doc_file_name,
+                        "source_path": doc_source_path,
+                        "collection_date_source": doc.get("collection_date_source"),
+                        "collection_date_precision": doc.get("collection_date_precision"),
                         "section_key": sec_key,
                         "section_category": category,
                         "section_number": sec_num,
@@ -699,7 +715,7 @@ class DrugChunker:
                         )
 
                         full_text = f"{header}\n\n{part_content}" if header else part_content
-                        chunk_id = generate_chunk_id(source, drug_id, brand, "overview", part_idx, part_content, doc_file_name)
+                        chunk_id = generate_chunk_id(source, drug_id, brand, "overview", part_idx, part_content, doc_source_path)
 
                         metadata = {
                             "drug_id": drug_id,
@@ -717,6 +733,9 @@ class DrugChunker:
                             "language": language,
                             "dossier": doc_dossier,
                             "file_name": doc_file_name,
+                            "source_path": doc_source_path,
+                            "collection_date_source": doc.get("collection_date_source"),
+                            "collection_date_precision": doc.get("collection_date_precision"),
                             "section_key": "overview",
                             "section_category": category,
                             "section_number": "",
@@ -764,7 +783,18 @@ class DrugChunker:
             if candidate and not candidate.startswith("."):
                 dossier = candidate
 
-        return self.chunk_document(doc, dossier=dossier, file_name=fpath.name)
+        source_path = None
+        try:
+            source_path = fpath.resolve().relative_to(DEFAULT_DATA_DIR.resolve()).as_posix()
+        except ValueError:
+            source_path = None
+
+        return self.chunk_document(
+            doc,
+            dossier=dossier,
+            file_name=fpath.name,
+            source_path=source_path,
+        )
 
     def chunk_jsonl_file(self, file_path: Union[str, Path]) -> Iterator[DrugChunk]:
         """
@@ -839,7 +869,16 @@ class DrugChunker:
                 if dci_lower and dci_lower not in (doc.get("dci") or "").lower():
                     continue
 
-                for chunk in self.chunk_document(doc, dossier=file_dossier, file_name=fpath.name):
+                try:
+                    rel_path = fpath.resolve().relative_to(root.resolve()).as_posix()
+                except ValueError:
+                    rel_path = None
+                for chunk in self.chunk_document(
+                    doc,
+                    dossier=file_dossier,
+                    file_name=fpath.name,
+                    source_path=rel_path,
+                ):
                     yield chunk
 
                 doc_count += 1

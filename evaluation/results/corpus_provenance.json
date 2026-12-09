@@ -1,0 +1,51 @@
+{
+  "total_documents": 3359,
+  "declared_collection_date": "2026-11-10",
+  "policy": "observed field wins; otherwise the project-team declared date is used",
+  "resolution_counts": {
+    "declared_date": 989,
+    "record_updated_at": 2370
+  },
+  "per_source": {
+    "anpp": {
+      "declared_date": 29,
+      "total": 29
+    },
+    "bdpm": {
+      "declared_date": 865,
+      "total": 865
+    },
+    "dailymed": {
+      "declared_date": 95,
+      "total": 95
+    },
+    "pharmnet": {
+      "record_updated_at": 2370,
+      "total": 2370
+    }
+  },
+  "unreadable": [],
+  "collection_date_policy": {
+    "declared_date": "2026-11-10",
+    "declared_source": "project_team_declaration:data/sources.md#1",
+    "observed_fields_win": [
+      "collection_date",
+      "date_collecte",
+      "updated_at"
+    ],
+    "per_source": {
+      "anpp": "2026-11-10",
+      "bdpm": "2026-11-10",
+      "dailymed": "2026-11-10",
+      "pharmnet": "2026-11-10"
+    }
+  },
+  "thesaurus": {
+    "name": "ANSM Thésaurus des interactions médicamenteuses",
+    "version": null,
+    "version_status": "not_recorded",
+    "ingested": false,
+    "method": "keyword classification over RCP section 4.5",
+    "note": "The official ANSM Thésaurus dataset is not present in the repository. The four-level severity scale is applied by local extraction rules, not by matching against an official Thésaurus release."
+  }
+}

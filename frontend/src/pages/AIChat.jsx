@@ -17,11 +17,17 @@ import {
   Database,
   GitBranch,
   Zap,
+  ChevronRight,
+  FileText,
+  ShieldCheck,
+  ShieldAlert,
+  AlertTriangle,
+  ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { sendAIChatMessage, fetchAIHealth } from "@/api/aiChat";
+import { askAIQuestion, fetchAIHealth } from "@/api/aiChat";
 
 const STARTER_PROMPTS = {
   en: [
@@ -92,6 +98,9 @@ function sanitizeMessages(list) {
       ...(msg.retrievalMode ? { retrievalMode: msg.retrievalMode } : {}),
       ...(typeof msg.abstained === "boolean" ? { abstained: msg.abstained } : {}),
       ...(Array.isArray(msg.sources) ? { sources: msg.sources } : {}),
+      ...(msg.traceData && typeof msg.traceData === "object" && !Array.isArray(msg.traceData)
+        ? { traceData: msg.traceData }
+        : {}),
     }));
 }
 
@@ -145,6 +154,669 @@ function loadInitialActiveSessionId(sessions) {
     // Ignore storage errors
   }
   return sessions.length > 0 ? sessions[0].id : null;
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function asObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function asText(value) {
+  if (value === null || value === undefined) return "";
+  return typeof value === "string" ? value.trim() : String(value);
+}
+
+function toNumberOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function formatScore(score) {
+  const number = toNumberOrNull(score);
+  return number === null ? "—" : number.toFixed(4);
+}
+
+function formatCounterValue(value) {
+  if (value === null || value === undefined) return "0";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function sourceLabel(source) {
+  if (typeof source === "string") {
+    const parts = source.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] || source;
+  }
+  if (source && typeof source === "object") {
+    return (
+      source.brand ||
+      source.dci ||
+      source.source_doc ||
+      source.source ||
+      source.file_name ||
+      source.chunk_id ||
+      "doc"
+    );
+  }
+  return "doc";
+}
+
+function compactHits(hits) {
+  return asArray(hits).map((hit) => {
+    const metadata = asObject(hit?.metadata);
+    return {
+      chunk_id: hit?.chunk_id,
+      score: hit?.score,
+      metadata: {
+        source_doc: metadata.source_doc || metadata.source_path || null,
+        collection_date: metadata.collection_date || null,
+        version_id: metadata.version_id || null,
+        source: metadata.source || null,
+        brand: metadata.brand || null,
+        dci: metadata.dci || null,
+      },
+    };
+  });
+}
+
+function compactFacts(facts) {
+  return asArray(facts).map((fact) => ({
+    subject: fact?.subject,
+    relation: fact?.relation,
+    object: fact?.object,
+    source_doc: fact?.source_doc,
+    collection_date: fact?.collection_date,
+    version_id: fact?.version_id,
+    confidence: fact?.confidence,
+    score: fact?.score,
+    source_authority: fact?.source_authority,
+    severity: fact?.severity,
+  }));
+}
+
+function compactChains(chains) {
+  return asArray(chains).map((chain) => ({
+    start: chain?.start,
+    end: chain?.end,
+    num_hops: chain?.num_hops,
+    summary: chain?.summary,
+    sources: asArray(chain?.sources),
+    severities: asArray(chain?.severities),
+    hops: asArray(chain?.hops).map((hop) => ({
+      subject: hop?.subject,
+      relation: hop?.relation,
+      object: hop?.object,
+      source_doc: hop?.source_doc,
+      collection_date: hop?.collection_date,
+      version_id: hop?.version_id,
+      severity: hop?.severity,
+    })),
+  }));
+}
+
+/** Keep only the trace fields the UI renders so sessions stay small in storage. */
+function buildTraceData(data) {
+  if (!data || typeof data !== "object") return null;
+  return {
+    sources: asArray(data.sources),
+    hits: compactHits(data.hits),
+    versions: asArray(data.versions),
+    factsUsed: compactFacts(data.facts_used),
+    graphPath: asArray(data.graph_path),
+    chains: compactChains(data.chains),
+    rulesApplied: asArray(data.rules_applied),
+    ruleCounters: asObject(data.rule_counters),
+    ruleStats: asObject(data.rule_stats),
+    conflicts: asArray(data.conflicts),
+    chainConflicts: asArray(data.chain_conflicts),
+    numericVerification: asObject(data.numeric_verification),
+    trace: asObject(data.trace),
+    abstained: Boolean(data.abstained),
+    reason: data.reason || data.abstention_reason || null,
+    fallbackUsed: Boolean(data.fallback_used),
+    fallbackSource: data.fallback_source || null,
+    mode: data.mode || null,
+    retrievalMode: data.retriever_name || data.retrieval_mode || null,
+  };
+}
+
+function collectTraceSources(traceData) {
+  const rows = [];
+  const indexByKey = new Map();
+  const versionByDoc = new Map();
+  const hitByChunkId = new Map();
+
+  asArray(traceData.versions).forEach((version) => {
+    if (version?.source_doc) {
+      versionByDoc.set(version.source_doc, version);
+    }
+  });
+
+  asArray(traceData.hits).forEach((hit) => {
+    if (hit?.chunk_id) {
+      hitByChunkId.set(hit.chunk_id, hit);
+    }
+  });
+
+  const add = (raw) => {
+    if (!raw) return;
+    const sourceDoc = asText(raw.source_doc) || null;
+    const versionId = asText(raw.version_id) || null;
+    const key = versionId || sourceDoc || asText(raw.chunk_id) || asText(raw.source);
+    if (!key) return;
+
+    const row = {
+      source_doc: sourceDoc,
+      collection_date: asText(raw.collection_date) || null,
+      version_id: versionId,
+      score: toNumberOrNull(raw.score),
+      label: asText(raw.label) || null,
+      chunk_id: asText(raw.chunk_id) || null,
+    };
+
+    const existingIndex = indexByKey.get(key);
+    if (existingIndex === undefined) {
+      indexByKey.set(key, rows.length);
+      rows.push(row);
+      return;
+    }
+
+    const current = rows[existingIndex];
+    rows[existingIndex] = {
+      source_doc: current.source_doc || row.source_doc,
+      collection_date: current.collection_date || row.collection_date,
+      version_id: current.version_id || row.version_id,
+      score: current.score ?? row.score,
+      label: current.label || row.label,
+      chunk_id: current.chunk_id || row.chunk_id,
+    };
+  };
+
+  asArray(traceData.versions).forEach((version) => {
+    add({
+      source_doc: version?.source_doc,
+      collection_date: version?.collection_date,
+      version_id: version?.version_id,
+    });
+  });
+
+  asArray(traceData.sources).forEach((source) => {
+    if (typeof source === "string") {
+      const version = versionByDoc.get(source) || {};
+      add({
+        source_doc: source,
+        collection_date: version.collection_date,
+        version_id: version.version_id,
+      });
+      return;
+    }
+    if (!source || typeof source !== "object") return;
+    const metadata = asObject(source.metadata);
+    const hit = source.chunk_id ? hitByChunkId.get(source.chunk_id) : null;
+    const hitMetadata = asObject(hit?.metadata);
+    const sourceDoc =
+      source.source_doc ||
+      metadata.source_doc ||
+      hitMetadata.source_doc ||
+      source.source_path;
+    const version = sourceDoc ? versionByDoc.get(sourceDoc) : null;
+    add({
+      source_doc: sourceDoc,
+      collection_date:
+        source.collection_date ||
+        metadata.collection_date ||
+        hitMetadata.collection_date ||
+        version?.collection_date,
+      version_id:
+        source.version_id ||
+        metadata.version_id ||
+        hitMetadata.version_id ||
+        version?.version_id,
+      score: source.score ?? hit?.score,
+      label: source.brand || source.dci || source.source,
+      chunk_id: source.chunk_id,
+    });
+  });
+
+  asArray(traceData.hits).forEach((hit) => {
+    const metadata = asObject(hit?.metadata);
+    const sourceDoc = metadata.source_doc;
+    const version = sourceDoc ? versionByDoc.get(sourceDoc) : null;
+    add({
+      source_doc: sourceDoc,
+      collection_date: metadata.collection_date || version?.collection_date,
+      version_id: metadata.version_id || version?.version_id,
+      score: hit?.score,
+      label: metadata.brand || metadata.dci || metadata.source,
+      chunk_id: hit?.chunk_id,
+    });
+  });
+
+  asArray(traceData.factsUsed).forEach((fact) => {
+    const sourceDoc = fact?.source_doc;
+    const version = sourceDoc ? versionByDoc.get(sourceDoc) : null;
+    add({
+      source_doc: sourceDoc,
+      collection_date: fact?.collection_date || version?.collection_date,
+      version_id: fact?.version_id || version?.version_id,
+      score: fact?.score ?? fact?.confidence,
+      label: fact?.relation ? `${fact.subject} → ${fact.object}` : null,
+    });
+  });
+
+  return rows;
+}
+
+function collectTraceRelations(traceData) {
+  const rows = [];
+  const seen = new Set();
+
+  const add = (subject, relation, object) => {
+    const cleanSubject = asText(subject);
+    const cleanRelation = asText(relation);
+    const cleanObject = asText(object);
+    if (!cleanSubject || !cleanRelation || !cleanObject) return;
+    const key = `${cleanSubject}|${cleanRelation}|${cleanObject}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    rows.push({ subject: cleanSubject, relation: cleanRelation, object: cleanObject });
+  };
+
+  asArray(traceData.graphPath).forEach((path) => {
+    if (Array.isArray(path) && path.length >= 3) {
+      add(path[0], path[1], path[2]);
+    } else if (path && typeof path === "object") {
+      add(path.subject, path.relation, path.object);
+    }
+  });
+
+  asArray(traceData.factsUsed).forEach((fact) => {
+    add(fact?.subject, fact?.relation, fact?.object);
+  });
+
+  asArray(traceData.chains).forEach((chain) => {
+    asArray(chain?.hops).forEach((hop) => {
+      add(hop?.subject, hop?.relation, hop?.object);
+    });
+  });
+
+  return rows;
+}
+
+const TRACE_TONES = {
+  slate: "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300",
+  muted: "bg-slate-100/70 text-slate-400 dark:bg-zinc-900 dark:text-zinc-500",
+  blue: "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300",
+  green: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300",
+  amber: "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
+  red: "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300",
+};
+
+function TraceChip({ children, tone = "slate" }) {
+  return (
+    <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${TRACE_TONES[tone] || TRACE_TONES.slate}`}>
+      {children}
+    </span>
+  );
+}
+
+function TraceSection({ title, icon: Icon, empty, emptyText, children }) {
+  return (
+    <section className="rounded-lg border border-slate-200/70 bg-white/70 px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-950/30">
+      <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-300">
+        {Icon && <Icon className="w-3.5 h-3.5 text-primary" />}
+        {title}
+      </h3>
+      <div className="mt-1.5">
+        {empty ? (
+          <p className="text-[11px] text-slate-400 dark:text-zinc-500">{emptyText}</p>
+        ) : (
+          children
+        )}
+      </div>
+    </section>
+  );
+}
+
+function TracePanel({ traceData }) {
+  if (!traceData) return null;
+
+  const sources = collectTraceSources(traceData);
+  const relations = collectTraceRelations(traceData);
+  const rules = asArray(traceData.rulesApplied);
+  const counters = Object.entries(asObject(traceData.ruleCounters));
+  const chains = asArray(traceData.chains);
+  const conflicts = [...asArray(traceData.conflicts), ...asArray(traceData.chainConflicts)];
+  const numeric = asObject(traceData.numericVerification);
+  const numericStatus = numeric.blocked
+    ? "blocked"
+    : numeric.verified
+      ? "verified"
+      : numeric.verified === false
+        ? "unverified"
+        : "not run";
+  const numericTone =
+    numericStatus === "blocked"
+      ? "red"
+      : numericStatus === "verified"
+        ? "green"
+        : numericStatus === "unverified"
+          ? "amber"
+          : "muted";
+  const reason = traceData.reason || null;
+  const traceStats = Object.entries(asObject(traceData.trace)).filter(
+    ([, value]) => typeof value === "number" || typeof value === "string"
+  );
+
+  return (
+    <details className="group mt-3 whitespace-normal border-t border-slate-200/60 pt-2 dark:border-zinc-800">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-lg px-1 py-1 hover:bg-slate-100/60 dark:hover:bg-zinc-800/40 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+          <ChevronRight className="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
+          <ListChecks className="w-3.5 h-3.5" />
+          Trace
+        </span>
+        <span className="flex flex-wrap items-center gap-1">
+          <TraceChip tone={sources.length > 0 ? "slate" : "muted"}>
+            {sources.length} source{sources.length === 1 ? "" : "s"}
+          </TraceChip>
+          <TraceChip tone={relations.length > 0 ? "slate" : "muted"}>
+            {relations.length} relation{relations.length === 1 ? "" : "s"}
+          </TraceChip>
+          <TraceChip>{rules.length} step{rules.length === 1 ? "" : "s"}</TraceChip>
+          <TraceChip tone={numericTone}>Numeric: {numericStatus}</TraceChip>
+          {traceData.abstained && <TraceChip tone="amber">Abstained</TraceChip>}
+          {traceData.fallbackUsed && <TraceChip tone="blue">KG fallback</TraceChip>}
+        </span>
+      </summary>
+
+      <div className="mt-2 space-y-2.5 ps-1">
+        <TraceSection
+          title="Sources"
+          icon={FileText}
+          empty={sources.length === 0}
+          emptyText="No sources were returned for this answer."
+        >
+          <div className="space-y-1.5">
+            {sources.map((source, index) => (
+              <div
+                key={`${source.version_id || source.source_doc || index}`}
+                className="rounded-lg border border-slate-200/70 bg-slate-50/70 px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/50"
+              >
+                <p className="break-all text-[11px] font-medium text-slate-700 dark:text-zinc-200">
+                  {asText(source.source_doc) || "Unknown source"}
+                  {asText(source.label) && (
+                    <span className="ms-1.5 font-normal text-slate-400 dark:text-zinc-500">
+                      {asText(source.label)}
+                    </span>
+                  )}
+                </p>
+                <div className="mt-1 grid grid-cols-1 gap-x-3 gap-y-0.5 text-[10px] text-slate-500 dark:text-zinc-400 sm:grid-cols-3">
+                  <span>
+                    collection_date:{" "}
+                    <span className="text-slate-700 dark:text-zinc-300">
+                      {asText(source.collection_date) || "—"}
+                    </span>
+                  </span>
+                  <span>
+                    score:{" "}
+                    <span className="text-slate-700 dark:text-zinc-300">
+                      {formatScore(source.score)}
+                    </span>
+                  </span>
+                  <span className="break-all">
+                    version_id:{" "}
+                    <span className="text-slate-700 dark:text-zinc-300">
+                      {asText(source.version_id) || "—"}
+                    </span>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </TraceSection>
+
+        <TraceSection
+          title="Relations"
+          icon={GitBranch}
+          empty={relations.length === 0}
+          emptyText="No graph relations were returned."
+        >
+          <div className="space-y-1">
+            {relations.map((relation, index) => (
+              <div
+                key={`${relation.subject}|${relation.relation}|${relation.object}|${index}`}
+                className="flex flex-wrap items-center gap-1 text-[11px] leading-relaxed"
+              >
+                <span className="font-medium text-slate-700 dark:text-zinc-200">
+                  {relation.subject}
+                </span>
+                <span className="font-mono text-primary">
+                  -&gt; {relation.relation} -&gt;
+                </span>
+                <span className="text-slate-700 dark:text-zinc-200">
+                  {relation.object}
+                </span>
+              </div>
+            ))}
+          </div>
+        </TraceSection>
+
+        <TraceSection
+          title="Steps"
+          icon={ListChecks}
+          empty={rules.length === 0 && counters.length === 0 && chains.length === 0 && !reason}
+          emptyText="No rule steps or counters were returned."
+        >
+          <div className="space-y-2">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                Rules applied
+              </p>
+              {rules.length > 0 ? (
+                <ul className="mt-1 space-y-0.5">
+                  {rules.map((rule, index) => (
+                    <li
+                      key={`${rule}-${index}`}
+                      className="break-words font-mono text-[10px] text-slate-600 dark:text-zinc-300"
+                    >
+                      • {asText(rule)}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-[10px] text-slate-400 dark:text-zinc-500">
+                  No rules were reported.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                Rule counters
+              </p>
+              {counters.length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {counters.map(([key, value]) => (
+                    <TraceChip key={key} tone={toNumberOrNull(value) > 0 ? "blue" : "muted"}>
+                      {key}: {formatCounterValue(value)}
+                    </TraceChip>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-[10px] text-slate-400 dark:text-zinc-500">
+                  No counters were reported.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                Chains
+              </p>
+              {chains.length > 0 ? (
+                <div className="mt-1 space-y-1">
+                  {chains.map((chain, index) => (
+                    <div
+                      key={`${chain.start}-${chain.end}-${index}`}
+                      className="rounded border border-slate-200/70 px-2 py-1 text-[10px] dark:border-zinc-800"
+                    >
+                      <p className="font-medium text-slate-700 dark:text-zinc-200">
+                        {asText(chain.summary) || `${asText(chain.start) || "?"} → ${asText(chain.end) || "?"}`}
+                      </p>
+                      <p className="text-slate-400 dark:text-zinc-500">
+                        {chain.num_hops ? `${chain.num_hops} hop(s)` : "Multi-step chain"}
+                        {asArray(chain.sources).length > 0
+                          ? ` · ${asArray(chain.sources).map((source) => asText(source)).join(", ")}`
+                          : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-[10px] text-slate-400 dark:text-zinc-500">
+                  No multi-step chains were returned.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                Abstention reason
+              </p>
+              <p className="mt-1 text-[10px] text-slate-600 dark:text-zinc-300">
+                {asText(reason) || (traceData.abstained ? "Abstained without an explicit reason." : "Not abstained.")}
+              </p>
+            </div>
+
+            {traceStats.length > 0 && (
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                  Pipeline trace
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {traceStats.map(([key, value]) => (
+                    <TraceChip key={key} tone="muted">
+                      {key}: {value}
+                    </TraceChip>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </TraceSection>
+
+        <TraceSection
+          title="Conflicts"
+          icon={AlertTriangle}
+          empty={conflicts.length === 0}
+          emptyText="No source conflicts were detected."
+        >
+          <div className="space-y-1.5">
+            {conflicts.map((conflict, index) => {
+              const title =
+                [conflict.subject, conflict.relation].filter(Boolean).join(" · ") ||
+                [conflict.product, conflict.section].filter(Boolean).join(" · ") ||
+                `Conflict ${index + 1}`;
+              const values =
+                conflict.value_a || conflict.value_b
+                  ? [conflict.value_a, conflict.value_b].filter(Boolean)
+                  : asArray(conflict.values);
+              const sources = asArray(conflict.sources);
+              const dates = asArray(conflict.dates);
+              return (
+                <div
+                  key={`${title}-${index}`}
+                  className="rounded border border-amber-200/70 bg-amber-50/50 px-2 py-1.5 dark:border-amber-900/40 dark:bg-amber-950/20"
+                >
+                  <p className="text-[11px] font-medium text-slate-700 dark:text-zinc-200">{title}</p>
+                  {values.length > 0 && (
+                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-zinc-300">
+                      {values.join("  vs  ")}
+                    </p>
+                  )}
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-zinc-400">
+                    {conflict.winner ? (
+                      <>
+                        Winner:{" "}
+                        <span className="font-medium text-slate-700 dark:text-zinc-200">
+                          {asText(conflict.winner)}
+                        </span>
+                      </>
+                    ) : (
+                      "Unresolved"
+                    )}
+                    {conflict.rule ? ` · ${asText(conflict.rule)}` : ""}
+                    {conflict.policy ? ` (${asText(conflict.policy)})` : ""}
+                  </p>
+                  {sources.length > 0 && (
+                    <p className="mt-0.5 break-words text-[10px] text-slate-400 dark:text-zinc-500">
+                      {sources.map((source, sourceIndex) => (
+                        <span key={`${source}-${sourceIndex}`}>
+                          {sourceIndex > 0 ? " · " : ""}
+                          {asText(source)}
+                          {asText(dates[sourceIndex]) ? ` (${asText(dates[sourceIndex])})` : ""}
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                  {conflict.reason && (
+                    <p className="mt-0.5 text-[10px] text-slate-400 dark:text-zinc-500">
+                      {asText(conflict.reason)}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </TraceSection>
+
+        <TraceSection
+          title="Numeric verification"
+          icon={numericStatus === "blocked" ? ShieldAlert : ShieldCheck}
+          empty={!traceData.numericVerification}
+          emptyText="No numeric verification was returned."
+        >
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <TraceChip tone={numericTone}>{numericStatus}</TraceChip>
+              {numeric.blocked && (
+                <span className="text-[10px] text-red-600 dark:text-red-300">
+                  Answer blocked: numeric claims were not found in the cited evidence.
+                </span>
+              )}
+            </div>
+            {asArray(numeric.unverified_claims).length > 0 && (
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                  Unverified claims
+                </p>
+                <ul className="mt-0.5 space-y-0.5">
+                  {asArray(numeric.unverified_claims).map((claim, index) => (
+                    <li
+                      key={`${claim}-${index}`}
+                      className="break-words text-[10px] text-red-600 dark:text-red-300"
+                    >
+                      • {asText(claim)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {asArray(numeric.matched_claims).length > 0 && (
+              <p className="text-[10px] text-slate-400 dark:text-zinc-500">
+                {asArray(numeric.matched_claims).length} numeric claim(s) matched the cited evidence.
+              </p>
+            )}
+          </div>
+        </TraceSection>
+      </div>
+    </details>
+  );
 }
 
 export default function AIChat({ embedded = false }) {
@@ -292,10 +964,6 @@ export default function AIChat({ embedded = false }) {
       setActiveSessionId(targetSessionId);
     }
 
-    const historyBeforeSend = retryMode
-      ? messages.slice(0, -1)
-      : messages;
-
     if (!retryMode) {
       upsertSessionMessages(
         targetSessionId,
@@ -307,16 +975,26 @@ export default function AIChat({ embedded = false }) {
 
     setLoading(true);
     try {
-      const data = await sendAIChatMessage({
+      const data = await askAIQuestion({
         message: trimmed,
-        history: historyBeforeSend,
         mode: chatMode,
         ragMode,
       });
 
+      const answerText = asText(data?.answer || data?.reply);
+      if (!answerText) {
+        throw new Error("The AI service returned an empty answer. Please try again.");
+      }
+
       if (data?.model) {
         setModelName(data.model);
       }
+
+      const traceData = buildTraceData(data);
+      const retrievalMode =
+        data?.retrieval_mode ||
+        data?.retriever_name ||
+        (chatMode === "rag" ? data?.mode || ragMode : chatMode);
 
       upsertSessionMessages(
         targetSessionId,
@@ -324,12 +1002,13 @@ export default function AIChat({ embedded = false }) {
           ...prevMsgs,
           {
             role: "assistant",
-            content: data.reply,
+            content: answerText,
             model: data.model || modelName,
-            mode: data.mode || chatMode,
-            retrievalMode: data.retrieval_mode || (chatMode === "rag" ? ragMode : chatMode),
+            mode: chatMode,
+            retrievalMode,
             abstained: Boolean(data.abstained),
             sources: Array.isArray(data.sources) ? data.sources : [],
+            traceData,
           },
         ],
         trimmed
@@ -654,10 +1333,10 @@ export default function AIChat({ embedded = false }) {
                   )}
 
                   <div
-                    className={`max-w-[82%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words ${
+                    className={`rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words ${
                       msg.role === "user"
-                        ? "bg-primary text-primary-foreground rounded-br-md shadow-sm"
-                        : "bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 border border-slate-200/70 dark:border-zinc-800 rounded-bl-md"
+                        ? "max-w-[82%] sm:max-w-[75%] bg-primary text-primary-foreground rounded-br-md shadow-sm"
+                        : "max-w-[90%] sm:max-w-[85%] bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 border border-slate-200/70 dark:border-zinc-800 rounded-bl-md"
                     }`}
                   >
                     <div>{msg.content}</div>
@@ -678,18 +1357,24 @@ export default function AIChat({ embedded = false }) {
                             Abstained
                           </span>
                         )}
+                        {msg.traceData?.fallbackUsed && (
+                          <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-medium">
+                            KG fallback
+                          </span>
+                        )}
                         {Array.isArray(msg.sources) && msg.sources.length > 0 && (
                           <span className="truncate max-w-full">
                             Sources:{" "}
                             {msg.sources
                               .slice(0, 3)
-                              .map((s) => s.brand || s.dci || s.source || s.file_name || "doc")
+                              .map((source) => sourceLabel(source))
                               .join(", ")}
                             {msg.sources.length > 3 ? ` +${msg.sources.length - 3}` : ""}
                           </span>
                         )}
                       </div>
                     )}
+                    {msg.role === "assistant" && <TracePanel traceData={msg.traceData} />}
                   </div>
 
                   {msg.role === "user" && (

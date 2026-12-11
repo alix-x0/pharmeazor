@@ -10,6 +10,7 @@ from .services.ai_chat_service import (
     MAX_MESSAGE_LENGTH,
     AIChatServiceError,
     ask_ai_api_mode,
+    ask_ai_question,
     generate_ai_chat_reply,
     get_ai_status,
 )
@@ -48,11 +49,88 @@ class AIChatRequestSerializer(serializers.Serializer):
         return value
 
 
+class AIAskRequestSerializer(serializers.Serializer):
+    """Accepts either ``message`` or ``question`` for the trace-aware endpoint."""
+
+    message = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        trim_whitespace=True,
+        max_length=MAX_MESSAGE_LENGTH,
+    )
+    question = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        trim_whitespace=True,
+        max_length=MAX_MESSAGE_LENGTH,
+    )
+    query = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        trim_whitespace=True,
+        max_length=MAX_MESSAGE_LENGTH,
+    )
+    mode = serializers.ChoiceField(
+        choices=["rag", "kg", "llm_only", "rag_hybrid", "rag_semantic", "rag_bm25", "rag_keyword"],
+        required=False,
+        default="rag",
+    )
+    rag_mode = serializers.ChoiceField(
+        choices=["hybrid", "semantic", "bm25", "keyword"],
+        required=False,
+        default="hybrid",
+    )
+    top_k = serializers.IntegerField(required=False, min_value=1, max_value=50)
+
+    def validate(self, attrs):
+        text = (attrs.get("message") or attrs.get("question") or attrs.get("query") or "").strip()
+        if not text:
+            raise serializers.ValidationError({"message": "This field is required."})
+        attrs["message"] = text
+        attrs.pop("question", None)
+        attrs.pop("query", None)
+        return attrs
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def ai_health(request):
     """Report AI chat configuration status without exposing secrets."""
     return Response(get_ai_status(), status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def ai_ask(request):
+    """Proxy to ai_api's grounded endpoints and return the full trace payload."""
+    serializer = AIAskRequestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(
+            {
+                "error": "Invalid request payload.",
+                "error_code": "validation_error",
+                "details": serializer.errors,
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    validated = serializer.validated_data
+    try:
+        result = ask_ai_question(
+            message=validated["message"],
+            mode=validated.get("mode", "rag"),
+            rag_mode=validated.get("rag_mode", "hybrid"),
+            top_k=validated.get("top_k"),
+        )
+        return Response(result, status=status.HTTP_200_OK)
+    except AIChatServiceError as exc:
+        payload = {
+            "error": exc.message,
+            "error_code": exc.error_code,
+        }
+        if exc.retry_after is not None:
+            payload["retry_after"] = exc.retry_after
+        return Response(payload, status=exc.status_code)
 
 
 @api_view(["POST"])

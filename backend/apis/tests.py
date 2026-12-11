@@ -243,3 +243,136 @@ class AIChatAPITests(APITestCase):
         )
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.data["error_code"], "ai_api_unreachable")
+
+
+class AIAskAPITests(APITestCase):
+    """Tests for the trace-aware /api/ai/ask/ proxy endpoint."""
+
+    def test_ai_ask_validation_empty_message(self):
+        response = self.client.post("/api/ai/ask/", {"message": "   "}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["error_code"], "validation_error")
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_ask_proxies_rag_and_returns_full_payload(self, mock_post):
+        payload = {
+            "question": "N3-01 question",
+            "answer": "Answer with [SOURCE: 01_paracetamol/019_doliprane.json].",
+            "mode": "hybrid",
+            "model": "openai/gpt-oss-120b",
+            "abstained": False,
+            "sources": [
+                {
+                    "source_doc": "01_paracetamol/019_doliprane-1000-mg-comprime.json",
+                    "collection_date": "2026-11-10",
+                    "score": 0.8684,
+                    "version_id": "v1:bdpm:01_paracetamol/019_doliprane@2026-11-10#abc123",
+                }
+            ],
+            "facts_used": [
+                {
+                    "subject": "DOLIPRANE 1000 MG",
+                    "relation": "CONTAINS_ACTIVE_INGREDIENT",
+                    "object": "Paracétamol",
+                    "source_doc": "01_paracetamol/019_doliprane.json",
+                }
+            ],
+            "graph_path": [["DOLIPRANE 1000 MG", "CONTAINS_ACTIVE_INGREDIENT", "Paracétamol"]],
+            "chains": [],
+            "rules_applied": ["R0_flatten: 2 facts", "R1_dedupe"],
+            "rule_counters": {"R0_flatten": 1, "R1_dedupe": 1, "R2_conflicts": 0},
+            "conflicts": [],
+            "numeric_verification": {"verified": True, "blocked": False, "unverified_claims": []},
+            "trace": {"num_entities": 2, "num_kept": 2},
+        }
+        mock_post.return_value = _mock_response(status_code=200, json_data=payload)
+
+        response = self.client.post(
+            "/api/ai/ask/",
+            {"message": "N3-01 question", "mode": "rag", "rag_mode": "hybrid"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, payload)
+        mock_post.assert_called_once()
+        self.assertEqual(mock_post.call_args.args[0], "http://localhost:8001/rag/ask")
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {"question": "N3-01 question", "mode": "hybrid"},
+        )
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_ask_falls_back_to_ask_when_rag_fails(self, mock_post):
+        fallback_payload = {
+            "question": "N3-01 question",
+            "answer": "KG answer",
+            "abstained": False,
+            "sources": ["01_paracetamol/019_doliprane.json"],
+            "facts_used": [],
+            "graph_path": [],
+            "chains": [],
+            "rules_applied": ["R0_flatten"],
+            "rule_counters": {"R0_flatten": 1},
+            "conflicts": [],
+            "numeric_verification": {"verified": True, "blocked": False},
+            "trace": {"num_entities": 1},
+        }
+        mock_post.side_effect = [
+            _mock_response(status_code=500, json_data={"detail": "RAG stage failed"}),
+            _mock_response(status_code=200, json_data=fallback_payload),
+        ]
+
+        response = self.client.post("/api/ai/ask/", {"message": "N3-01 question"}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, fallback_payload)
+        self.assertEqual(mock_post.call_count, 2)
+        self.assertEqual(mock_post.call_args_list[0].args[0], "http://localhost:8001/rag/ask")
+        self.assertEqual(mock_post.call_args_list[1].args[0], "http://localhost:8001/ask")
+        self.assertEqual(
+            mock_post.call_args_list[1].kwargs["json"],
+            {"question": "N3-01 question"},
+        )
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_ask_accepts_question_alias(self, mock_post):
+        mock_post.return_value = _mock_response(
+            status_code=200,
+            json_data={"answer": "OK", "sources": [], "trace": {}},
+        )
+        response = self.client.post("/api/ai/ask", {"question": "Hello"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["answer"], "OK")
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {"question": "Hello", "mode": "hybrid"},
+        )
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001", GROQ_API_KEY="gsk_secret_ask_key")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_ask_never_exposes_api_key(self, mock_post):
+        mock_post.return_value = _mock_response(
+            status_code=500,
+            json_data={"detail": "provider rejected gsk_secret_ask_key"},
+        )
+        response = self.client.post(
+            "/api/ai/ask/",
+            {"message": "Hello", "mode": "kg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("gsk_secret_ask_key", str(response.content))
+        self.assertIn("[REDACTED]", response.data["error"])
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_ask_unreachable_returns_503_after_fallback(self, mock_post):
+        mock_post.side_effect = requests.exceptions.ConnectionError("Connection refused")
+        response = self.client.post("/api/ai/ask/", {"message": "Hello"}, format="json")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data["error_code"], "ai_api_unreachable")
+        self.assertEqual(mock_post.call_count, 2)

@@ -319,6 +319,141 @@ def _normalize_sources(raw_sources: Any) -> List[Dict[str, Any]]:
     return normalized
 
 
+def _normalize_ask_mode(mode: str, rag_mode: str) -> tuple[str, str]:
+    """Normalize the public ask mode and its RAG retrieval strategy."""
+    norm_mode = (mode or "rag").strip().lower()
+    norm_rag_mode = (rag_mode or "hybrid").strip().lower()
+
+    if norm_mode in {"rag_hybrid", "rag_semantic", "rag_bm25", "rag_keyword"}:
+        norm_rag_mode = norm_mode.split("_", 1)[1]
+        norm_mode = "rag"
+
+    if norm_rag_mode == "keyword":
+        norm_rag_mode = "bm25"
+
+    return norm_mode, norm_rag_mode
+
+
+def ask_ai_question(
+    message: str,
+    mode: str = "rag",
+    rag_mode: str = "hybrid",
+    top_k: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Proxy a question to ai_api and return its full trace payload unchanged.
+
+    The grounded RAG endpoint is tried first. If it is unavailable or fails, the
+    live KG endpoint (``/ask``) is used as a fallback. ``llm_only`` remains the
+    plain baseline and is routed to ``/ask/baseline``. Provider keys are never
+    forwarded to the client or included in error messages.
+    """
+    cfg = _get_config()
+    cleaned_message = (message or "").strip()
+    if not cleaned_message:
+        raise AIChatServiceError(
+            message="Message cannot be empty.",
+            status_code=400,
+            error_code="empty_message",
+        )
+    if len(cleaned_message) > MAX_MESSAGE_LENGTH:
+        raise AIChatServiceError(
+            message=f"Message exceeds the maximum length of {MAX_MESSAGE_LENGTH} characters.",
+            status_code=400,
+            error_code="message_too_long",
+        )
+
+    fastapi_base = cfg["fastapi_base"]
+    norm_mode, norm_rag_mode = _normalize_ask_mode(mode, rag_mode)
+
+    question_payload: Dict[str, Any] = {"question": cleaned_message}
+    attempts: List[tuple[str, Dict[str, Any]]] = []
+
+    if norm_mode == "rag":
+        if norm_rag_mode not in {"hybrid", "semantic", "bm25"}:
+            raise AIChatServiceError(
+                message=f"Unsupported RAG retrieval mode '{rag_mode}'. Choose hybrid, semantic, or bm25.",
+                status_code=400,
+                error_code="invalid_rag_mode",
+            )
+        rag_payload: Dict[str, Any] = {**question_payload, "mode": norm_rag_mode}
+        if top_k is not None:
+            rag_payload["top_k"] = top_k
+        attempts.append((f"{fastapi_base}/rag/ask", rag_payload))
+        attempts.append((f"{fastapi_base}/ask", dict(question_payload)))
+    elif norm_mode == "kg":
+        attempts.append((f"{fastapi_base}/ask", dict(question_payload)))
+    elif norm_mode == "llm_only":
+        attempts.append((f"{fastapi_base}/ask/baseline", dict(question_payload)))
+    else:
+        raise AIChatServiceError(
+            message=f"Unsupported AI mode '{mode}'. Choose rag, kg, or llm_only.",
+            status_code=400,
+            error_code="invalid_ai_mode",
+        )
+
+    last_error: Optional[AIChatServiceError] = None
+    for endpoint, request_payload in attempts:
+        try:
+            response = requests.post(
+                endpoint,
+                json=request_payload,
+                timeout=cfg["timeout"],
+            )
+        except requests.exceptions.Timeout:
+            logger.warning("ai_api ask request timed out (%s) after %.1fs", endpoint, cfg["timeout"])
+            last_error = AIChatServiceError(
+                message="The AI service took too long to respond. Please try again.",
+                status_code=504,
+                error_code="ai_timeout",
+            )
+            continue
+        except requests.exceptions.RequestException as exc:
+            logger.warning("ai_api ask connection error (%s): %s", endpoint, type(exc).__name__)
+            last_error = AIChatServiceError(
+                message=f"Cannot connect to ai_api at {fastapi_base}. Make sure FastAPI (port 8001) is running.",
+                status_code=503,
+                error_code="ai_api_unreachable",
+            )
+            continue
+
+        if not response.ok:
+            detail = _sanitize_error_text(_extract_fastapi_detail(response), cfg["api_key"])
+            mapped_status = response.status_code if response.status_code in {400, 404, 422, 429, 503, 504} else 502
+            last_error = AIChatServiceError(
+                message=detail or f"ai_api returned HTTP {response.status_code}.",
+                status_code=mapped_status,
+                error_code="ai_api_error",
+            )
+            logger.warning("ai_api ask error (%s) status=%s", endpoint, response.status_code)
+            continue
+
+        try:
+            data = response.json()
+        except ValueError:
+            last_error = AIChatServiceError(
+                message="ai_api returned an invalid JSON response.",
+                status_code=502,
+                error_code="invalid_ai_response",
+            )
+            continue
+
+        if not isinstance(data, dict):
+            last_error = AIChatServiceError(
+                message="ai_api returned an unexpected response shape.",
+                status_code=502,
+                error_code="invalid_ai_response",
+            )
+            continue
+
+        return data
+
+    raise last_error or AIChatServiceError(
+        message=f"Cannot reach ai_api at {fastapi_base}.",
+        status_code=503,
+        error_code="ai_api_unreachable",
+    )
+
+
 def ask_ai_api_mode(
     message: str,
     mode: str,

@@ -48,7 +48,7 @@ export default function Settings() {
                         bio: res.data.bio || "",
                     });
                 } else {
-                    navigate('/login');
+                    navigate('/');
                 }
             } catch (error) {
                 console.error("Error fetching profile:", error);

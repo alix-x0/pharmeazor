@@ -14,22 +14,31 @@ except ImportError:  # pragma: no cover - optional when python-dotenv is absent
     load_dotenv = None
 
 try:
-    from neo4j import GraphDatabase
+    from neo4j import GraphDatabase, READ_ACCESS
 except ImportError:  # pragma: no cover - optional when running without Neo4j driver
     GraphDatabase = None  # type: ignore[assignment]
+    READ_ACCESS = None  # type: ignore[assignment]
 
-from ai_api.Augmentation.inference_rules import apply_rules
+from ai_api.Augmentation.inference_rules import (
+    apply_rules,
+    collect_versions,
+    format_conflict_notice,
+)
 from ai_api.Augmentation.rule_metrics import merge_counters
 from ai_api.Augmentation.rules import (
     ABSTENTION_MARKER,
     apply_numeric_verification,
     audit_source_citations,
+    detect_language,
     strip_source_citations,
 )
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
 if load_dotenv is not None:
-    load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
+    _api_dir = os.path.dirname(os.path.dirname(__file__))
+    _root_dir = os.path.dirname(_api_dir)
+    load_dotenv(os.path.join(_root_dir, ".env"))
+    load_dotenv(os.path.join(_api_dir, ".env"), override=True)
 
 
 router = APIRouter(prefix="/kg", tags=["kg-reasoning"])
@@ -96,6 +105,13 @@ def _open_driver():
     )
 
 
+def _open_read_session(driver):
+    kwargs: dict[str, Any] = {"database": os.environ.get("NEO4J_DATABASE", "neo4j")}
+    if READ_ACCESS is not None:
+        kwargs["default_access_mode"] = READ_ACCESS
+    return driver.session(**kwargs)
+
+
 def _extract_keywords(question: str) -> list[str]:
     tokens = re.findall(
         r"[^\W\d_][^\W\d_]*(?:-[^\W\d_][^\W\d_]*)*",
@@ -124,8 +140,10 @@ def _resolve_entities(driver, keywords: list[str]) -> list[dict]:
     LIMIT $limit
     """
 
-    with driver.session(database=os.environ.get("NEO4J_DATABASE", "neo4j")) as session:
-        rows = [dict(r) for r in session.run(query, terms=keywords, limit=MAX_ENTITIES)]
+    with _open_read_session(driver) as session:
+        rows = session.execute_read(
+            lambda tx: [dict(r) for r in tx.run(query, terms=keywords, limit=MAX_ENTITIES)]
+        )
 
     # Prefer exact name matches per keyword so e.g. "doliprane" does not
     # trigger R6_abstain by pulling every dosage/combination variant.
@@ -182,7 +200,10 @@ def _fetch_subgraph(driver, entity_ids: list[str]) -> tuple[list[dict], list[dic
             source_authority: rels[i].source_authority,
             description:      coalesce(rels[i].description, ''),
             severity:         rels[i].severity,
-            confidence:       rels[i].confidence
+            confidence:       rels[i].confidence,
+            collection_date:  rels[i].collection_date,
+            collection_date_precision: rels[i].collection_date_precision,
+            version_id:       rels[i].version_id
         }] AS hops
         LIMIT $path_limit
     """
@@ -207,20 +228,23 @@ def _fetch_subgraph(driver, entity_ids: list[str]) -> tuple[list[dict], list[dic
         {hop_projection}
         """
 
-    with driver.session(database=os.environ.get("NEO4J_DATABASE", "neo4j")) as session:
-        rows = session.run(
+    def _run_queries(tx):
+        rows = tx.run(
             neighborhood_query,
             ids=entity_ids,
             rels=ALLOWED_RELATIONS,
             limit=MAX_SUBGRAPH,
         )
-        path_rows = session.run(
+        path_rows = tx.run(
             paths_query,
             ids=entity_ids,
             rels=ALLOWED_RELATIONS,
             path_limit=MAX_PATHS,
         )
         return [dict(r) for r in rows], [dict(r) for r in path_rows]
+
+    with _open_read_session(driver) as session:
+        return session.execute_read(_run_queries)
 
 
 
@@ -238,6 +262,7 @@ def _build_prompt(question: str, decision: dict) -> str:
             "description":      _short(f.get("description", "")),
             "source_doc":       f.get("source_doc"),
             "source_authority": f.get("source_authority"),
+            "collection_date":  f.get("collection_date"),
             "severity":         f.get("severity"),
         }
         for f in decision["kept"][:MAX_FACTS_LLM]
@@ -260,6 +285,7 @@ def _build_prompt(question: str, decision: dict) -> str:
                     "description":      _short(h.get("description", "")),
                     "source_doc":       h.get("source_doc"),
                     "source_authority": h.get("source_authority"),
+                    "collection_date":  h.get("collection_date"),
                     "severity":         h.get("severity"),
                 }
                 for h in c.get("hops", [])
@@ -289,7 +315,7 @@ INSTRUCTIONS :
 1. Réponds uniquement à partir des FAITS et des CHAÎNES MULTI-ÉTAPES ci-dessus. Zéro connaissance médicale externe.
 2. Préserve les conditions attachées à HAS_POSOLOGY / HAS_MAX_DOSE et le niveau de gravité des interactions.
 3. Dans le champ `answer`, chaque phrase appuyée sur un fait doit se terminer par un marqueur `[SOURCE: <source_doc>]` reprenant exactement le champ `source_doc` du fait utilisé. N'invente jamais de source.
-4. Si un CONFLIT ou un CONFLIT DE CHAÎNES concerne la question, signale-le explicitement.
+4. Si un CONFLIT ou un CONFLIT DE CHAÎNES concerne la question, expose explicitement les deux valeurs, leurs sources et leurs dates de collecte, puis la règle P1–P5 qui tranche. Si `winner` vaut null, dis que le désaccord reste ouvert. Ne choisis jamais une valeur en silence.
 5. Si ABSTENTION = true, refuse de répondre et explique pourquoi.
 6. Réponds en JSON strict, sans texte autour :
    {{"answer": "... [SOURCE: dossier/fichier.json]", "sources": ["..."], "abstained": false}}
@@ -464,6 +490,11 @@ async def ask_question(question: str) -> dict:
             }
         )
         answer_text = numeric_verification["answer"]
+        conflicts = decision.get("conflicts", [])
+        if conflicts and not abstained:
+            notice = format_conflict_notice(conflicts, detect_language(question))
+            if notice:
+                answer_text = f"{answer_text.rstrip()}\n\n{notice}".strip()
         answer_text, citation_audit = _enforce_citations(
             answer_text,
             sources,
@@ -471,6 +502,10 @@ async def ask_question(question: str) -> dict:
             repaired=citation_repaired,
         )
 
+        versions = collect_versions(
+            list(decision["kept"])
+            + [hop for chain in chains for hop in chain.get("hops", [])]
+        )
         graph_path = [
             [f["subject"], f["relation"], f["object"]]
             for f in decision["kept"]
@@ -481,6 +516,7 @@ async def ask_question(question: str) -> dict:
             "raw_answer":           raw_answer_text,
             "prompt":               prompt,
             "sources":              sources,
+            "versions":             versions,
             "facts_used":           decision["kept"],
             "chains":               chains,
             "graph_path":           graph_path,
@@ -493,7 +529,7 @@ async def ask_question(question: str) -> dict:
                 **decision.get("rule_stats", {}),
                 **numeric_verification.get("rule_stats", {}),
             },
-            "conflicts":            decision["conflicts"],
+            "conflicts":            conflicts,
             "chain_conflicts":      chain_conflicts,
             "numeric_verification": numeric_verification,
             "citation_audit":       citation_audit,
@@ -508,7 +544,8 @@ async def ask_question(question: str) -> dict:
                 "num_kept":            len(decision["kept"]),
                 "num_dropped":         len(decision["dropped"]),
                 "num_chains":          len(chains),
-                "num_conflicts":       len(decision["conflicts"]),
+                "num_versions":        len(versions),
+                "num_conflicts":       len(conflicts),
                 "num_chain_conflicts": len(chain_conflicts),
             },
         }

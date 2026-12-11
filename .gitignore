@@ -73,3 +73,6 @@ medsafe_api/app/data/medsafe.db
 ai_api/Augmentation/knowledge_graph/artifacts/*.json
 ai_api/Retrieval/knowledge_graph/artifacts/*.json
 ai_api/Retrieval/vector_search/qdrant/storage/
+
+# Local Qdrant vector storage (exceeds GitHub 100MB limit)
+ai_api/Retrieval/vector_search/qdrant/

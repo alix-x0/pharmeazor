@@ -112,7 +112,7 @@ function Home() {
 
                     <motion.div
                         variants={fade} initial="hidden" animate="show" custom={2}
-                        className="flex justify-center"
+                        className="flex flex-wrap items-center justify-center gap-3.5"
                     >
                         <Link to="/interactions">
                             <motion.button
@@ -122,6 +122,16 @@ function Home() {
                                 className="h-11 px-8 rounded-full bg-white dark:bg-white text-zinc-900 dark:text-zinc-900 font-semibold text-[13px] hover:bg-zinc-100 dark:hover:bg-zinc-100 transition-colors flex items-center gap-2 shadow-2xl"
                             >
                                 {t('try_medora')} <ArrowUpRight className="w-4 h-4 text-zinc-600 dark:text-zinc-600" strokeWidth={2.5} />
+                            </motion.button>
+                        </Link>
+                        <Link to="/ai-chat">
+                            <motion.button
+                                whileHover={{ scale: 1.04 }}
+                                whileTap={{ scale: 0.97 }}
+                                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                                className="h-11 px-7 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white font-semibold text-[13px] hover:bg-white/25 transition-colors flex items-center gap-2 shadow-xl"
+                            >
+                                <Sparkles className="w-4 h-4" /> {t('ai_chat')}
                             </motion.button>
                         </Link>
                     </motion.div>
@@ -144,7 +154,7 @@ function Home() {
                         </motion.h2>
                         <motion.p 
                             {...fadeInUp(0.1)}
-                            className="text-[15px] text-slate-600 max-w-sm leading-relaxed"
+                            className="text-[15px] text-slate-600 dark:text-slate-400 max-w-sm leading-relaxed"
                         >
                             {t('seamless_exp')}
                         </motion.p>
@@ -472,14 +482,14 @@ function Home() {
                                     {t('try_medora')}
                                 </motion.button>
                             </Link>
-                            <Link to="/register">
+                            <Link to="/ai-chat">
                                 <motion.button 
                                     whileHover={{ scale: 1.04 }}
                                     whileTap={{ scale: 0.97 }}
                                     transition={{ type: "spring", stiffness: 400, damping: 25 }}
                                     className="w-full sm:w-auto bg-white/10 border border-white/25 text-white rounded-[12px] px-8 py-3.5 text-[14.5px] font-medium backdrop-blur-md hover:bg-white/20 transition-colors cursor-pointer"
                                 >
-                                    {t('create_account')}
+                                    {t('ai_chat')}
                                 </motion.button>
                             </Link>
                         </motion.div>

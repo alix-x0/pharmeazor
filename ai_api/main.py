@@ -10,11 +10,12 @@ from pydantic import AliasChoices, BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parent
+ROOT_DIR = API_DIR.parent
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=API_DIR / ".env",
+        env_file=(ROOT_DIR / ".env", API_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -322,6 +323,7 @@ def rag_search(request: RAGSearchRequest) -> Dict[str, Any]:
     """
     try:
         from ai_api.Retrieval.vector_search.retriever import search_drugs
+        from ai_api.provenance import annotate_document_version
         results = search_drugs(
             query=request.query,
             limit=request.top_k,
@@ -334,6 +336,10 @@ def rag_search(request: RAGSearchRequest) -> Dict[str, Any]:
             bm25_weight=request.bm25_weight,
             rrf_k=request.rrf_k,
         )
+        for result in results:
+            if not isinstance(result.metadata, dict):
+                result.metadata = {}
+            annotate_document_version(result.content or "", result.metadata)
         return {
             "query": request.query,
             "mode": request.mode,

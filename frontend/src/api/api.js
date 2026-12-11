@@ -30,7 +30,7 @@ api.interceptors.response.use(
             const refreshToken = localStorage.getItem(REFRESH_TOKEN);
             if (!refreshToken) {
                 localStorage.clear();
-                window.location.href = "/login";
+                window.location.href = "/";
                 return Promise.reject(error);
             }
 
@@ -47,7 +47,7 @@ api.interceptors.response.use(
 
             } catch (err) {
                 localStorage.clear();
-                window.location.href = "/login";
+                window.location.href = "/";
                 return Promise.reject(err);
             }
         }

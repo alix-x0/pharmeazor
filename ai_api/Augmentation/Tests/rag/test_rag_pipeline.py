@@ -45,6 +45,36 @@ def _hit(chunk_id: str, score: float, rank: int, content: str, brand: str = "DOL
     )
 
 
+def _document_hit(
+    *,
+    chunk_id: str,
+    rank: int,
+    source: str,
+    source_doc: str,
+    collection_date: str,
+    content: str,
+    score: float = 0.9,
+) -> SearchHit:
+    return SearchHit(
+        chunk_id=chunk_id,
+        score=score,
+        rank=rank,
+        content=content,
+        header="[MÉDICAMENT: DOLIPRANE | DCI: PARACÉTAMOL]",
+        section_category="posology",
+        metadata={
+            "brand": "DOLIPRANE",
+            "dci": "PARACÉTAMOL",
+            "source": source,
+            "source_doc": source_doc,
+            "dossier": source_doc.split("/", 1)[0],
+            "file_name": source_doc.rsplit("/", 1)[-1],
+            "collection_date": collection_date,
+            "collection_date_precision": "observed",
+        },
+    )
+
+
 def _mock_llm(answer_text: str) -> tuple[GroqOSSClient, MagicMock]:
     sdk = MagicMock()
     sdk.chat.completions.create.return_value = SimpleNamespace(
@@ -221,6 +251,48 @@ class TestAugmentedRAG(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             kw_only.answer("test", mode="hybrid")
+
+    def test_rag_answer_payload_exposes_versions_and_conflicts(self):
+        official = _document_hit(
+            chunk_id="c-anpp",
+            rank=2,
+            source="anpp",
+            source_doc="01_paracetamol/2_2/001_DOLIPRANE.json",
+            collection_date="2026-11-10",
+            content="Dose maximale : 3000 mg par jour.",
+            score=0.80,
+        )
+        secondary = _document_hit(
+            chunk_id="c-pharmnet",
+            rank=1,
+            source="pharmnet",
+            source_doc="01_paracetamol/1_1/009_DOLIPRANE.json",
+            collection_date="2025-06-01",
+            content="Dose maximale : 4000 mg par jour.",
+            score=0.99,
+        )
+        llm_client, _ = _mock_llm(
+            "La dose maximale retenue est 3000 mg par jour [Source 1]."
+        )
+        rag = AugmentedRAG(
+            keyword_retriever=_StubRetriever("bm25", [secondary, official]),
+            llm_client=llm_client,
+            default_mode="keyword",
+        )
+
+        payload = rag.answer("Quelle est la dose maximale ?").to_dict()
+
+        self.assertEqual(len(payload["versions"]), 2)
+        self.assertEqual(len(payload["conflicts"]), 1)
+        conflict = payload["conflicts"][0]
+        self.assertEqual(conflict["winner"], "3000 mg")
+        self.assertEqual(conflict["rule"], "P1_SOURCE_AUTHORITY")
+        self.assertEqual(
+            conflict["dates"],
+            ["2026-11-10", "2025-06-01"],
+        )
+        self.assertIn("Divergences entre sources", payload["answer"])
+        self.assertIn("P1_SOURCE_AUTHORITY", payload["answer"])
 
 
 if __name__ == "__main__":

@@ -37,6 +37,36 @@ def _sample_hit(rank: int = 1, chunk_id: str = "c1") -> SearchHit:
     )
 
 
+def _document_hit(
+    *,
+    chunk_id: str,
+    rank: int,
+    source: str,
+    source_doc: str,
+    collection_date: str,
+    content: str,
+    score: float = 0.9,
+) -> SearchHit:
+    return SearchHit(
+        chunk_id=chunk_id,
+        score=score,
+        rank=rank,
+        content=content,
+        header="[MÉDICAMENT: DOLIPRANE | DCI: PARACÉTAMOL | SECTION: Posologie]",
+        section_category="posology",
+        metadata={
+            "brand": "DOLIPRANE",
+            "dci": "PARACÉTAMOL",
+            "source": source,
+            "source_doc": source_doc,
+            "dossier": source_doc.split("/", 1)[0],
+            "file_name": source_doc.rsplit("/", 1)[-1],
+            "collection_date": collection_date,
+            "collection_date_precision": "observed",
+        },
+    )
+
+
 class TestRAGRules(unittest.TestCase):
     def test_system_prompt_contains_all_core_rules(self):
         prompt = build_system_prompt()
@@ -192,6 +222,96 @@ class TestRAGRules(unittest.TestCase):
         audit = audit_numeric_citations("Aucune citation.", 3)
         self.assertFalse(audit["cited"])
         self.assertEqual(audit["citation_count"], 0)
+
+    def test_conflicting_doses_are_resolved_with_sources_dates_and_rule(self):
+        official = _document_hit(
+            chunk_id="c-anpp",
+            rank=2,
+            source="anpp",
+            source_doc="01_paracetamol/2_2/001_DOLIPRANE.json",
+            collection_date="2026-11-10",
+            content="Dose maximale : 3000 mg par jour.",
+            score=0.80,
+        )
+        secondary = _document_hit(
+            chunk_id="c-pharmnet",
+            rank=1,
+            source="pharmnet",
+            source_doc="01_paracetamol/1_1/009_DOLIPRANE.json",
+            collection_date="2025-06-01",
+            content="Dose maximale : 4000 mg par jour.",
+            score=0.99,
+        )
+
+        decision = apply_rag_hit_rules([secondary, official])
+
+        self.assertEqual(len(decision["conflicts"]), 1)
+        conflict = decision["conflicts"][0]
+        self.assertEqual(conflict["value_a"], "3000 mg")
+        self.assertEqual(conflict["value_b"], "4000 mg")
+        self.assertEqual(conflict["winner"], "3000 mg")
+        self.assertEqual(conflict["rule"], "P1_SOURCE_AUTHORITY")
+        self.assertEqual(
+            conflict["sources"],
+            [
+                "01_paracetamol/2_2/001_DOLIPRANE.json",
+                "01_paracetamol/1_1/009_DOLIPRANE.json",
+            ],
+        )
+        self.assertEqual(conflict["dates"], ["2026-11-10", "2025-06-01"])
+        self.assertEqual(len(decision["versions"]), 2)
+
+    def test_agreeing_sources_produce_no_conflict(self):
+        first = _document_hit(
+            chunk_id="c-anpp",
+            rank=1,
+            source="anpp",
+            source_doc="01_paracetamol/2_2/001_DOLIPRANE.json",
+            collection_date="2026-11-10",
+            content="Dose maximale : 3000 mg par jour.",
+        )
+        second = _document_hit(
+            chunk_id="c-bdpm",
+            rank=2,
+            source="bdpm",
+            source_doc="01_paracetamol/1_1/009_DOLIPRANE.json",
+            collection_date="2025-06-01",
+            content="Dose maximale : 3000 mg par jour.",
+        )
+
+        decision = apply_rag_hit_rules([first, second])
+
+        self.assertEqual(decision["conflicts"], [])
+        self.assertEqual(len(decision["versions"]), 2)
+
+    def test_two_collection_dates_for_same_document_return_two_versions(self):
+        first = _document_hit(
+            chunk_id="c-old",
+            rank=1,
+            source="anpp",
+            source_doc="01_paracetamol/2_2/001_DOLIPRANE.json",
+            collection_date="2025-06-01",
+            content="Dose maximale : 3000 mg par jour.",
+        )
+        second = _document_hit(
+            chunk_id="c-new",
+            rank=2,
+            source="anpp",
+            source_doc="01_paracetamol/2_2/001_DOLIPRANE.json",
+            collection_date="2026-11-10",
+            content="Dose maximale : 3000 mg par jour.",
+        )
+
+        decision = apply_rag_hit_rules([first, second])
+
+        self.assertEqual(decision["conflicts"], [])
+        self.assertEqual(
+            [version["collection_date"] for version in decision["versions"]],
+            ["2025-06-01", "2026-11-10"],
+        )
+        self.assertEqual(
+            len({version["version_id"] for version in decision["versions"]}), 2
+        )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, Plus, Trash2, AlertTriangle, CheckCircle, AlertCircle, Info, Sparkles, ShieldCheck, Activity, Languages, Stethoscope } from 'lucide-react';
+import { Search, Plus, Trash2, AlertTriangle, CheckCircle, AlertCircle, Info, Sparkles, ShieldCheck, Activity, Languages, Stethoscope, X } from 'lucide-react';
 import { useLanguage } from "../contexts/LanguageContext";
 import api from '@/api/api';
 import { Button } from "@/components/ui/button";
@@ -27,26 +27,29 @@ const Interactions = () => {
     const [results, setResults] = useState(null);
     const [analyzing, setAnalyzing] = useState(false);
     const [searching, setSearching] = useState(false);
+    const [analysisError, setAnalysisError] = useState(null);
     const [selectedLanguage, setSelectedLanguage] = useState("darija");
 
     // Fetch drug suggestions from backend
     useEffect(() => {
         const fetchSuggestions = async () => {
-            if (searchTerm.length < 2) {
+            if (searchTerm.trim().length < 2) {
                 setSuggestions([]);
                 return;
             }
 
             setSearching(true);
             try {
-                const response = await api.get(`/drugs/?search=${searchTerm}`);
+                const response = await api.get(`/drugs/?search=${encodeURIComponent(searchTerm.trim())}`);
                 // Ensure we don't suggest drugs already selected
-                const filtered = response.data.results.filter(
+                const resultsList = Array.isArray(response.data?.results) ? response.data.results : [];
+                const filtered = resultsList.filter(
                     drug => !selectedDrugs.find(sd => sd.registration_number === drug.registration_number)
                 );
                 setSuggestions(filtered);
             } catch (error) {
                 console.error("Error searching drugs:", error);
+                setSuggestions([]);
             } finally {
                 setSearching(false);
             }
@@ -72,6 +75,7 @@ const Interactions = () => {
         if (selectedDrugs.length < 2) return;
 
         setAnalyzing(true);
+        setAnalysisError(null);
         try {
             // We only need the names for the analysis engine
             const drugNames = selectedDrugs.map(d => d.brand_name || d.generic_name);
@@ -82,7 +86,7 @@ const Interactions = () => {
             setResults(response.data);
         } catch (error) {
             console.error("Error analyzing interactions:", error);
-            alert(t('analysis_failed') || "Analysis failed.");
+            setAnalysisError(error?.response?.data?.error || t('analysis_failed') || "Analysis failed. Please make sure the backend is running.");
         } finally {
             setAnalyzing(false);
         }
@@ -115,6 +119,23 @@ const Interactions = () => {
                     </div>
                 </div>
             </div>
+
+            {analysisError && (
+                <div className="mb-8 px-4 py-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/90 dark:bg-red-950/30 text-red-700 dark:text-red-300 flex items-center justify-between gap-3 text-sm">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span className="break-words">{analysisError}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setAnalysisError(null)}
+                        aria-label="Dismiss error"
+                        className="p-1 rounded-md hover:bg-red-100 dark:hover:bg-red-900/40 shrink-0"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
                 {/* Left Column: Input */}

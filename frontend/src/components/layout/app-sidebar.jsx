@@ -137,7 +137,7 @@ export function AppSidebar({ ...props }) {
 
   const handleLogout = () => {
     localStorage.clear()
-    navigate("/login")
+    navigate("/")
   }
 
   return (

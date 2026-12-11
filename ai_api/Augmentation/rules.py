@@ -7,9 +7,13 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Sequence
 
-from ai_api.Augmentation.inference_rules import normalize_source_authority
+from ai_api.Augmentation.inference_rules import (
+    normalize_source_authority,
+    resolve_value_conflict,
+)
 from ai_api.Augmentation.rule_metrics import new_counters, record
 from ai_api.Retrieval.base import SearchHit
+from ai_api.provenance import annotate_document_version, unique_versions
 
 DEFAULT_SYSTEM_HEADER = (
     "You are Pharmeazor AI, a pharmaceutical information assistant grounded strictly in "
@@ -357,10 +361,28 @@ def apply_numeric_verification(
     }
 
 
+def _rag_claim(hit: SearchHit, auth_info: Dict[str, Any], value: str) -> Dict[str, Any]:
+    """Build one P1–P5 conflict claim from a retrieval hit."""
+    md = hit.metadata or {}
+    return {
+        "value": value,
+        "source": md.get("source_doc") or auth_info["source"],
+        "source_doc": md.get("source_doc"),
+        "source_authority": auth_info["authority"],
+        "collection_date": md.get("collection_date"),
+        "authority_rank": auth_info["rank"],
+        "confidence": md.get("confidence"),
+        "score": hit.score,
+        "version_id": md.get("version_id"),
+        "chunk_id": hit.chunk_id,
+    }
+
+
 def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
     """
     Rank retrieved SearchHits by source authority (CDC §3), filter out unofficial
-    sources, and detect cross-source numeric disagreements per product/section.
+    sources, annotate each hit with its document version key, and resolve
+    cross-source numeric disagreements through policies P1–P5.
     """
     rules_applied: List[str] = []
     counters = new_counters()
@@ -369,7 +391,11 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
     dropped_hits: List[SearchHit] = []
 
     for hit in hits:
-        md = hit.metadata or {}
+        if not isinstance(hit.metadata, dict):
+            hit.metadata = {}
+        # Version keys are derived on read; the corpus itself is untouched.
+        annotate_document_version(hit.content or "", hit.metadata)
+        md = hit.metadata
         raw_source = md.get("source") or "Unknown"
         auth_input = md.get("source_authority") or raw_source
         rank, auth_label = normalize_source_authority(auth_input)
@@ -388,6 +414,15 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
     ranked_entries.sort(key=lambda item: item[0])
     ranked_hits = [item[1] for item in ranked_entries]
     hit_authorities = {item[1].chunk_id: item[2] for item in ranked_entries}
+    versions = unique_versions(
+        {
+            "source_doc": (hit.metadata or {}).get("source_doc"),
+            "collection_date": (hit.metadata or {}).get("collection_date"),
+            "precision": (hit.metadata or {}).get("collection_date_precision"),
+            "version_id": (hit.metadata or {}).get("version_id"),
+        }
+        for hit in ranked_hits
+    )
 
     rules_applied.append(
         f"RAG_R1_authority: kept {len(ranked_hits)} hit(s), dropped {len(dropped_hits)} unofficial hit(s)"
@@ -417,6 +452,7 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
     for (_, section), items in grouped.items():
         by_source: Dict[str, Dict[str, Any]] = {}
         all_values: set[str] = set()
+        group_claims: List[Dict[str, Any]] = []
         for hit, auth_info, claims in items:
             src_key = auth_info["source"].strip().casefold()
             entry = by_source.setdefault(
@@ -431,10 +467,14 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
             )
             entry["values"].update(claims)
             all_values.update(claims)
+            group_claims.extend(_rag_claim(hit, auth_info, claim) for claim in claims)
 
         if len(by_source) > 1:
             value_sets = {frozenset(v["values"]) for v in by_source.values()}
             if len(value_sets) > 1:
+                resolution = resolve_value_conflict(group_claims)
+                if resolution is None:
+                    continue
                 sorted_sources = sorted(by_source.values(), key=lambda s: s["rank"])
                 preferred = sorted_sources[0]
                 first_md = items[0][0].metadata or {}
@@ -443,7 +483,14 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
                     "product": product_label,
                     "section": section,
                     "values": sorted(all_values),
-                    "sources": [
+                    "value_a": resolution["value_a"],
+                    "value_b": resolution["value_b"],
+                    "sources": resolution["sources"],
+                    "dates": resolution["dates"],
+                    "winner": resolution["winner"],
+                    "rule": resolution["rule"],
+                    "policy": resolution["policy"],
+                    "sources_detail": [
                         {
                             "source": s["source"],
                             "authority": s["authority"],
@@ -457,7 +504,8 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
                     "preferred_authority": preferred["authority"],
                     "reason": (
                         f"Cross-source disagreement in '{section}' for '{product_label}': "
-                        f"{sorted(all_values)} (preferred: {preferred['source']} [{preferred['authority']}])"
+                        f"'{resolution['value_a']}' vs '{resolution['value_b']}'. "
+                        f"{resolution['reason']}"
                     ),
                 })
 
@@ -478,6 +526,7 @@ def apply_rag_hit_rules(hits: Sequence[SearchHit]) -> Dict[str, Any]:
         "ranked_hits": ranked_hits,
         "dropped_hits": dropped_hits,
         "hit_authorities": hit_authorities,
+        "versions": versions,
         "conflicts": conflicts,
         "abstained": abstained,
         "reason": reason,
@@ -505,10 +554,16 @@ def format_hit_context(
         content = content[:max_chars].rstrip() + "..."
 
     header_line = f"Header: {hit.header}\n" if hit.header else ""
+    provenance = []
+    if md.get("collection_date"):
+        provenance.append(f"collection_date={md['collection_date']}")
+    if md.get("version_id"):
+        provenance.append(f"version_id={md['version_id']}")
+    provenance_line = f" | {' | '.join(provenance)}" if provenance else ""
     return (
         f"[Source {index}] chunk_id={hit.chunk_id} | rank={hit.rank} | score={hit.score:.4f} | "
         f"brand={brand} | dci={dci} | source={source} | authority={auth_label} (rank={auth_rank}) | "
-        f"section={category}\n"
+        f"section={category}{provenance_line}\n"
         f"{header_line}"
         f"Content:\n{content}"
     )
@@ -558,8 +613,10 @@ def build_rag_messages(
         conflict_block = (
             "\n\nSOURCE AUTHORITY & CONFLICTS:\n"
             + "\n".join(lines)
-            + "\nWhen sources disagree, retain the higher-authority source (lower rank) "
-            "and explicitly mention the conflicting source."
+            + "\nFor every conflict, state both values, their sources and collection dates, "
+              "and explain why the winner wins under policies P1–P5. If winner is null "
+              "(P5_UNRESOLVED), say explicitly that the disagreement remains open. "
+              "Never silently pick one value."
         )
 
     user_prompt = (

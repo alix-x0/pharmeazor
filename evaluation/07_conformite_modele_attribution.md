@@ -166,7 +166,7 @@ python -m evaluation.scripts.run_live_neo4j_evaluation
 python -m unittest discover
 ```
 
-**Dernier passage des tests :** `111` tests, `OK`
+**Dernier passage des tests :** `125` tests, `OK`
 (`evaluation/results/unittest.log`). **État git :** corrections de code, de
 données et d'évaluation incluses dans le commit
 [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)

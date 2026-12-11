@@ -20,10 +20,33 @@ Schema added to each document:
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+import hashlib
+from typing import Any, Dict, Optional, Tuple
 
 DECLARED_COLLECTION_DATE = "2026-11-10"
 DECLARED_SOURCE = "project_team_declaration:data/sources.md#1"
+
+#: Policy used by every response that exposes document versions.
+#:
+#: A *version* is the tuple ``(source, dossier, file_name, collection_date,
+#: sha256(content)[:12])``. The corpus is never rewritten: the key is derived at
+#: read time from the retrieval hit or from the KG relationship provenance.
+VERSION_POLICY: Dict[str, Any] = {
+    "key_fields": [
+        "source",
+        "dossier",
+        "file_name",
+        "collection_date",
+        "content_sha256",
+    ],
+    "content_hash": "sha256(content)[:12]",
+    "corpus_rewrite": False,
+    "note": (
+        "The version key is computed on read. Two documents with the same "
+        "dossier/file_name but different collection_date or content hash are "
+        "two distinct versions."
+    ),
+}
 
 # Only sources actually present in data/outputs_data.
 COLLECTION_DATES: Dict[str, str] = {
@@ -113,8 +136,221 @@ def get_provenance_summary() -> Dict[str, Any]:
             "observed_fields_win": ["collection_date", "date_collecte", "updated_at"],
             "per_source": dict(COLLECTION_DATES),
         },
+        "document_version_policy": dict(VERSION_POLICY),
         "thesaurus": dict(THESAURUS_PROVENANCE),
     }
+
+
+# ---------------------------------------------------------------------------
+# Document version keys
+# ---------------------------------------------------------------------------
+
+_VERSION_PRECISIONS = {"observed", "record_updated_at", "declared_date", "unknown"}
+
+
+def content_sha256(content: str) -> str:
+    """Return the first 12 hex characters of ``sha256(content)``."""
+    return hashlib.sha256(str(content or "").encode("utf-8")).hexdigest()[:12]
+
+
+def split_source_doc(source_doc: str) -> Tuple[str, str]:
+    """Split a provenance path into ``(dossier, file_name)``.
+
+    ``01_paracetamol/2_2/001_DOLIPRANE.json`` -> ``("01_paracetamol", "001_DOLIPRANE.json")``.
+    When the path has a single component the dossier is empty.
+    """
+    normalized = str(source_doc or "").strip().replace("\\", "/").strip("/")
+    if not normalized:
+        return "", ""
+    parts = [part for part in normalized.split("/") if part]
+    if len(parts) <= 1:
+        return "", (parts[0] if parts else "")
+    return parts[0], parts[-1]
+
+
+def infer_collection_date_precision(
+    source: Any,
+    collection_date: Any,
+    precision: Any = None,
+) -> str:
+    """Label a date as observed, record-update or project-declared.
+
+    An explicit precision always wins. Otherwise a declared project date is
+    labelled ``declared_date`` and any other non-empty date is ``observed``
+    (this is the best available label for KG relations ingested before the
+    precision field existed).
+    """
+    if isinstance(precision, str) and precision in _VERSION_PRECISIONS:
+        return precision
+
+    date = str(collection_date).strip() if collection_date else ""
+    if not date:
+        return "unknown"
+    if date == DECLARED_COLLECTION_DATE:
+        return "declared_date"
+
+    source_key = str(source or "").strip().lower().replace(" ", "_")
+    for name, declared in COLLECTION_DATES.items():
+        if declared == date and (name in source_key or source_key in name):
+            return "declared_date"
+    return "observed"
+
+
+def build_version_key(
+    source: Any,
+    dossier: Any,
+    file_name: Any,
+    collection_date: Any,
+    content: str,
+) -> Dict[str, Any]:
+    """Build the five-component version key, without touching the corpus."""
+    return {
+        "source": str(source or "unknown").strip() or "unknown",
+        "dossier": str(dossier or "").strip().strip("/"),
+        "file_name": str(file_name or "").strip().strip("/"),
+        "collection_date": str(collection_date).strip() if collection_date else None,
+        "content_sha256": content_sha256(content),
+    }
+
+
+def build_version_id(version_key: Dict[str, Any]) -> str:
+    """Deterministic, readable ID derived from every version-key component."""
+    source = version_key.get("source") or "unknown"
+    dossier = version_key.get("dossier") or ""
+    file_name = version_key.get("file_name") or "unknown"
+    date = version_key.get("collection_date") or "unknown"
+    digest = version_key.get("content_sha256") or content_sha256("")
+    location = f"{dossier}/{file_name}" if dossier else file_name
+    return f"v1:{source}:{location}@{date}#{digest}"
+
+
+def build_document_version(
+    *,
+    source: Any,
+    dossier: Any,
+    file_name: Any,
+    collection_date: Any,
+    content: str,
+    precision: Any = None,
+    source_doc: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Return the public version object for a retrieval hit or KG fact."""
+    date = str(collection_date).strip() if collection_date else None
+    key = build_version_key(source, dossier, file_name, date, content)
+    if not source_doc:
+        location = f"{key['dossier']}/{key['file_name']}" if key["dossier"] else key["file_name"]
+        source_doc = location or None
+    return {
+        "source_doc": source_doc,
+        "collection_date": date,
+        "precision": infer_collection_date_precision(source, date, precision),
+        "version_id": build_version_id(key),
+        "version_key": key,
+    }
+
+
+def annotate_document_version(content: str, metadata: Dict[str, Any]) -> Dict[str, Any]:
+    """Attach a version key to a hit's metadata in place and return it.
+
+    Missing dates in a stale index are resolved through the same declared-date
+    policy as the corpus, so the returned precision says ``declared_date``
+    instead of pretending the date was observed.
+    """
+    md = metadata if isinstance(metadata, dict) else {}
+    source = md.get("source") or md.get("source_authority") or "unknown"
+    dossier = str(md.get("dossier") or "")
+    file_name = str(md.get("file_name") or "")
+    source_doc = str(md.get("source_doc") or md.get("source_path") or "")
+
+    if (not dossier or not file_name) and source_doc:
+        doc_dossier, doc_file = split_source_doc(source_doc)
+        dossier = dossier or doc_dossier
+        file_name = file_name or doc_file
+
+    collection_date = md.get("collection_date")
+    precision = md.get("collection_date_precision")
+    if not collection_date:
+        date_info = resolve_collection_date({"source": source, **md})
+        collection_date = date_info["collection_date"]
+        precision = precision or date_info["collection_date_precision"]
+
+    version = build_document_version(
+        source=source,
+        dossier=dossier,
+        file_name=file_name,
+        collection_date=collection_date,
+        content=content,
+        precision=precision,
+        source_doc=source_doc or None,
+    )
+    md.update(
+        {
+            "source_doc": version["source_doc"],
+            "collection_date": version["collection_date"],
+            "collection_date_precision": version["precision"],
+            "version_id": version["version_id"],
+            "version_key": version["version_key"],
+        }
+    )
+    return version
+
+
+def build_fact_version(
+    *,
+    source_doc: Any,
+    collection_date: Any,
+    content: str,
+    source: Any = None,
+    precision: Any = None,
+    existing_version_id: Any = None,
+) -> Dict[str, Any]:
+    """Version object for one KG relation/fact provenance record."""
+    dossier, file_name = split_source_doc(str(source_doc or ""))
+    version = build_document_version(
+        source=source or "unknown",
+        dossier=dossier,
+        file_name=file_name,
+        collection_date=collection_date,
+        content=content,
+        precision=precision,
+        source_doc=str(source_doc) if source_doc else None,
+    )
+    if existing_version_id:
+        version["version_id"] = str(existing_version_id)
+    return version
+
+
+def public_version(version: Dict[str, Any]) -> Dict[str, Any]:
+    """Project a version down to the four fields exposed by the API."""
+    return {
+        "source_doc": version.get("source_doc"),
+        "collection_date": version.get("collection_date"),
+        "precision": version.get("precision", "unknown"),
+        "version_id": version.get("version_id"),
+    }
+
+
+def unique_versions(versions: Any, *, include_empty: bool = False) -> list[Dict[str, Any]]:
+    """Deduplicate version objects by ``version_id`` and keep a stable order."""
+    unique: Dict[str, Dict[str, Any]] = {}
+    for version in versions or []:
+        if not isinstance(version, dict):
+            continue
+        version_id = version.get("version_id")
+        if not version_id:
+            continue
+        projected = public_version(version)
+        if not include_empty and not projected.get("source_doc"):
+            continue
+        unique.setdefault(str(version_id), projected)
+    return sorted(
+        unique.values(),
+        key=lambda item: (
+            str(item.get("source_doc") or ""),
+            str(item.get("collection_date") or ""),
+            str(item.get("version_id") or ""),
+        ),
+    )
 
 
 __all__ = [
@@ -122,7 +358,18 @@ __all__ = [
     "DECLARED_COLLECTION_DATE",
     "DECLARED_SOURCE",
     "THESAURUS_PROVENANCE",
+    "VERSION_POLICY",
     "annotate_collection_date",
+    "annotate_document_version",
+    "build_document_version",
+    "build_fact_version",
+    "build_version_id",
+    "build_version_key",
+    "content_sha256",
     "get_provenance_summary",
+    "infer_collection_date_precision",
+    "public_version",
     "resolve_collection_date",
+    "split_source_doc",
+    "unique_versions",
 ]

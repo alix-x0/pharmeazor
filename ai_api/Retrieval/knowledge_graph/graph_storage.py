@@ -38,6 +38,7 @@ from ai_api.Retrieval.knowledge_graph.ontology import (
     RelationType,
     SourceAuthority,
 )
+from ai_api.provenance import build_fact_version
 
 logger = logging.getLogger(__name__)
 
@@ -515,6 +516,24 @@ class GraphStorage:
                 rel_props["section_key"] = str(metadata["section_key"])
             if metadata.get("section_number") is not None:
                 rel_props["section_number"] = str(metadata["section_number"])
+
+            # Document-version provenance is derived at write time (the corpus
+            # files are untouched) and reused on read unless the metadata
+            # already carried a version key.
+            if source_docs and not rel_props.get("version_id"):
+                version_source = source_docs[-1]
+                if source_authority is not None:
+                    version_source = SourceAuthority(source_authority).name
+                version = build_fact_version(
+                    source_doc=source_docs[-1],
+                    collection_date=collection_date,
+                    content=evidence_text,
+                    source=version_source,
+                )
+                rel_props["version_id"] = version["version_id"]
+                rel_props.setdefault(
+                    "collection_date_precision", version["precision"]
+                )
 
             metadata_jsons = [metadata_json] if metadata_json else []
             source_authorities = [source_authority] if source_authority is not None else []

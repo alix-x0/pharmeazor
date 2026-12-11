@@ -10,7 +10,9 @@ from ai_api.Augmentation.inference_rules import (
     dedupe_keep_best,
     detect_conflicts,
     apply_rules,
+    format_conflict_notice,
 )
+from ai_api.provenance import content_sha256
 
 
 ROW_OK = {
@@ -52,6 +54,29 @@ class TestRowsToFacts(unittest.TestCase):
     def test_single_row_becomes_two_facts(self):
         facts = rows_to_facts([ROW_OK])
         self.assertEqual(len(facts), 2)
+
+    def test_fact_provenance_contains_version_key(self):
+        row = {
+            "start_name": "DOLIPRANE", "start_type": "DRUG",
+            "r1_type": "CONTAINS_ACTIVE_INGREDIENT",
+            "r1_props": {
+                "source_doc": "01_paracetamol/2_2/001_DOLIPRANE.json",
+                "source_authority": "ANPP_RCP",
+                "collection_date": "2026-11-10",
+                "description": "Doliprane contient du paracétamol.",
+            },
+            "mid_name": "PARACÉTAMOL", "mid_type": "ACTIVE_INGREDIENT",
+            "r2_type": None, "end_name": None,
+        }
+
+        fact = rows_to_facts([row])[0]
+
+        self.assertEqual(fact["collection_date"], "2026-11-10")
+        self.assertIn("2026-11-10", fact["version_id"])
+        self.assertEqual(
+            fact["version_key"]["content_sha256"],
+            content_sha256("Doliprane contient du paracétamol."),
+        )
 
     def test_hop1_extracted(self):
         facts = rows_to_facts([ROW_OK])
@@ -162,14 +187,23 @@ class TestDedupeKeepBest(unittest.TestCase):
 
 class TestDetectConflicts(unittest.TestCase):
 
-    def _fact(self, relation, obj, authority="ANPP_RCP"):
+    def _fact(
+        self,
+        relation,
+        obj,
+        authority="ANPP_RCP",
+        source_doc="src",
+        collection_date=None,
+        confidence=1.0,
+    ):
         return {
             "subject": "DOLIPRANE", "subject_type": "DRUG",
             "relation": relation, "object": obj,
             "object_type": "X",
-            "source_doc": "src", "source_authority": authority,
+            "source_doc": source_doc, "source_authority": authority,
+            "collection_date": collection_date,
             "source_chunk_id": None, "description": "",
-            "severity": None, "confidence": 1.0, "hop": 1,
+            "severity": None, "confidence": confidence, "hop": 1,
         }
 
     def test_single_valued_conflict_detected(self):
@@ -179,6 +213,76 @@ class TestDetectConflicts(unittest.TestCase):
         conflicts = detect_conflicts(facts)
         self.assertEqual(len(conflicts), 1)
         self.assertEqual(conflicts[0]["relation"], "HAS_MAX_DOSE")
+
+    def test_conflicting_doses_resolved_with_sources_dates_and_rule(self):
+        facts = [
+            self._fact(
+                "HAS_MAX_DOSE",
+                "4 g/jour",
+                authority="ANPP_RCP",
+                source_doc="01_paracetamol/2_2/001_DOLIPRANE.json",
+                collection_date="2026-11-10",
+                confidence=0.9,
+            ),
+            self._fact(
+                "HAS_MAX_DOSE",
+                "3 g/jour",
+                authority="PROFESSIONNEL_ALGERIEN",
+                source_doc="01_paracetamol/1_1/009_DOLIPRANE.json",
+                collection_date="2025-06-01",
+                confidence=1.0,
+            ),
+        ]
+
+        conflict = detect_conflicts(facts)[0]
+
+        self.assertEqual(conflict["value_a"], "4 g/jour")
+        self.assertEqual(conflict["value_b"], "3 g/jour")
+        self.assertEqual(conflict["winner"], "4 g/jour")
+        self.assertEqual(conflict["rule"], "P1_SOURCE_AUTHORITY")
+        self.assertEqual(
+            conflict["sources"],
+            [
+                "01_paracetamol/2_2/001_DOLIPRANE.json",
+                "01_paracetamol/1_1/009_DOLIPRANE.json",
+            ],
+        )
+        self.assertEqual(conflict["dates"], ["2026-11-10", "2025-06-01"])
+
+    def test_equal_authority_uses_most_recent_collection_date(self):
+        facts = [
+            self._fact(
+                "HAS_MAX_DOSE",
+                "4 g/jour",
+                source_doc="a.json",
+                collection_date="2026-11-10",
+            ),
+            self._fact(
+                "HAS_MAX_DOSE",
+                "3 g/jour",
+                source_doc="b.json",
+                collection_date="2025-06-01",
+            ),
+        ]
+
+        conflict = detect_conflicts(facts)[0]
+
+        self.assertEqual(conflict["winner"], "4 g/jour")
+        self.assertEqual(conflict["rule"], "P2_COLLECTION_DATE")
+
+    def test_full_tie_is_reported_as_open_p5_conflict(self):
+        facts = [
+            self._fact("HAS_MAX_DOSE", "4 g/jour", source_doc="a.json"),
+            self._fact("HAS_MAX_DOSE", "3 g/jour", source_doc="b.json"),
+        ]
+
+        conflict = detect_conflicts(facts)[0]
+
+        self.assertIsNone(conflict["winner"])
+        self.assertEqual(conflict["rule"], "P5_UNRESOLVED")
+        notice = format_conflict_notice([conflict], "fr")
+        self.assertIn("P5_UNRESOLVED", notice)
+        self.assertIn("désaccord reste ouvert", notice)
 
     def test_multi_valued_no_conflict(self):
 

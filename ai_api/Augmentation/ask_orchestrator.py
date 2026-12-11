@@ -5,7 +5,17 @@ import re
 import json
 from typing import Any
 
-from fastapi import APIRouter
+try:
+    from fastapi import APIRouter
+except ImportError:  # pragma: no cover - optional when running orchestrator without FastAPI
+    class APIRouter:  # type: ignore[no-redef]
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def post(self, *args, **kwargs):
+            def _decorator(fn):
+                return fn
+            return _decorator
 from pydantic import BaseModel
 
 try:
@@ -30,6 +40,8 @@ from ai_api.Augmentation.rules import (
     apply_numeric_verification,
     audit_source_citations,
     detect_language,
+    get_greeting_response,
+    is_conversational_greeting,
     strip_source_citations,
 )
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
@@ -406,7 +418,83 @@ def _enforce_citations(
     return text, audit
 
 
+def _fmt_num(val: Any) -> str:
+    if isinstance(val, (int, float)) and float(val).is_integer():
+        return str(int(val))
+    return str(val)
+
+
+def _format_tool_evidence(trace: dict[str, Any]) -> str:
+    """Build a unit-rich evidence string so numeric verification matches tool inputs/outputs."""
+    parts = [json.dumps(trace, ensure_ascii=False)]
+    result = trace.get("result")
+    if isinstance(result, dict):
+        if trace.get("name") == "renal_clearance":
+            inputs = result.get("inputs") or {}
+            crcl = _fmt_num(result.get("crcl_ml_min"))
+            age = _fmt_num(inputs.get("age"))
+            weight = _fmt_num(inputs.get("weight_kg"))
+            creat = _fmt_num(inputs.get("creatinine_mg_dl"))
+            parts.append(
+                f"Cockcroft-Gault CrCl {crcl} mL/min | "
+                f"{age} ans | {age} years | {weight} kg | "
+                f"{creat} mg/dL | {creat} mg"
+            )
+    return " | ".join(parts)
+
+
 async def ask_question(question: str) -> dict:
+    if is_conversational_greeting(question):
+        greeting_reply = get_greeting_response(question)
+        return {
+            "answer": greeting_reply,
+            "raw_answer": greeting_reply,
+            "prompt": "",
+            "sources": [],
+            "versions": [],
+            "facts_used": [],
+            "tools_used": [],
+            "chains": [],
+            "graph_path": [],
+            "rules_applied": ["GREETING_BYPASS"],
+            "rule_counters": {},
+            "rule_stats": {},
+            "conflicts": [],
+            "chain_conflicts": [],
+            "numeric_verification": {
+                "answer": greeting_reply,
+                "verified": True,
+                "blocked": False,
+                "unverified_claims": [],
+                "matched_claims": [],
+                "rule_counters": {},
+                "rule_stats": {},
+            },
+            "citation_audit": {
+                "cited": False,
+                "citations": [],
+                "valid": [],
+                "invalid": [],
+                "citation_count": 0,
+                "repaired": False,
+            },
+            "abstained": False,
+            "reason": "greeting",
+            "entities_found": [],
+            "keywords": [],
+            "trace": {
+                "num_entities": 0,
+                "num_rows": 0,
+                "num_paths": 0,
+                "num_kept": 0,
+                "num_dropped": 0,
+                "num_chains": 0,
+                "num_versions": 0,
+                "num_conflicts": 0,
+                "num_chain_conflicts": 0,
+                "tools": [],
+            },
+        }
 
     driver = _open_driver()
     try:
@@ -506,7 +594,7 @@ async def ask_question(question: str) -> dict:
             hop for chain in chains for hop in chain.get("hops", [])
         ] + [
             {
-                "description": json.dumps(t, ensure_ascii=False),
+                "description": _format_tool_evidence(t),
                 "source_doc": f"tool:{t.get('name')}",
             }
             for t in tool_traces

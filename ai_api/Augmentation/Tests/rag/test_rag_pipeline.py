@@ -294,6 +294,31 @@ class TestAugmentedRAG(unittest.TestCase):
         self.assertIn("Divergences entre sources", payload["answer"])
         self.assertIn("P1_SOURCE_AUTHORITY", payload["answer"])
 
+    def test_greeting_returns_no_sources_and_skips_retrieval(self):
+        for greeting in ("hi", "bonjour", "salut", "merci", "مرحبا"):
+            res = self.rag.answer(greeting, mode="hybrid")
+            self.assertFalse(res.abstained)
+            self.assertEqual(res.hits, [])
+            self.assertEqual(res.sources, [])
+            self.assertIn("Pharmeazor AI", res.answer)
+        self.assertEqual(len(self.keyword.queries), 0)
+        self.assertEqual(len(self.semantic.queries), 0)
+        self.sdk.chat.completions.create.assert_not_called()
+
+    def test_abstention_clears_sources_even_when_hits_were_retrieved(self):
+        llm_client, _ = _mock_llm(
+            "I do not have enough information in the retrieved documents to answer."
+        )
+        rag = AugmentedRAG(
+            keyword_retriever=self.keyword,
+            llm_client=llm_client,
+            default_mode="keyword",
+        )
+        res = rag.answer("What is the price of Doliprane?")
+        self.assertTrue(res.abstained)
+        self.assertGreater(len(res.hits), 0)
+        self.assertEqual(res.sources, [])
+
 
 if __name__ == "__main__":
     unittest.main()

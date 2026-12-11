@@ -12,9 +12,15 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 try:
     from openai import OpenAI, OpenAIError
-except ImportError:  # pragma: no cover - optional when running with injected/mocked client
+except ImportError:  # pragma: no cover - optional when running with injected/mocked client or groq SDK
     OpenAI = None  # type: ignore[assignment]
     OpenAIError = Exception  # type: ignore[assignment,misc]
+
+try:
+    from groq import Groq, GroqError
+except ImportError:  # pragma: no cover - optional when openai SDK is installed
+    Groq = None  # type: ignore[assignment]
+    GroqError = Exception  # type: ignore[assignment,misc]
 
 try:
     from dotenv import dotenv_values
@@ -203,22 +209,40 @@ class GroqOSSClient:
                     tool_choice=tool_choice,
                 )
             else:
-                if OpenAI is None:
-                    raise RuntimeError("openai package is not installed. Install ai_api/requirements.txt.")
-                with OpenAI(
-                    api_key=self.config.api_key,
-                    base_url=self.config.base_url,
-                    timeout=self.config.timeout,
-                ) as sdk_client:
-                    response = self._call_completion(
-                        sdk_client,
-                        message_list,
-                        resolved_temp,
-                        resolved_max_tokens,
-                        tools=tools,
-                        tool_choice=tool_choice,
-                    )
-        except OpenAIError as exc:
+                if OpenAI is not None:
+                    with OpenAI(
+                        api_key=self.config.api_key,
+                        base_url=self.config.base_url,
+                        timeout=self.config.timeout,
+                    ) as sdk_client:
+                        response = self._call_completion(
+                            sdk_client,
+                            message_list,
+                            resolved_temp,
+                            resolved_max_tokens,
+                            tools=tools,
+                            tool_choice=tool_choice,
+                        )
+                elif Groq is not None:
+                    groq_base = (self.config.base_url or "https://api.groq.com").rstrip("/")
+                    if groq_base.endswith("/openai/v1"):
+                        groq_base = groq_base[: -len("/openai/v1")]
+                    with Groq(
+                        api_key=self.config.api_key,
+                        base_url=groq_base,
+                        timeout=self.config.timeout,
+                    ) as sdk_client:
+                        response = self._call_completion(
+                            sdk_client,
+                            message_list,
+                            resolved_temp,
+                            resolved_max_tokens,
+                            tools=tools,
+                            tool_choice=tool_choice,
+                        )
+                else:
+                    raise RuntimeError("Neither openai nor groq package is installed. Install ai_api/requirements.txt.")
+        except (OpenAIError, GroqError) as exc:
             logger.warning("Groq chat completion failed (%s).", type(exc).__name__)
             raise RuntimeError(
                 f"Groq request failed ({type(exc).__name__}). "

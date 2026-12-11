@@ -20,7 +20,9 @@ from ai_api.Augmentation.rules import (
     build_rag_messages,
     detect_language,
     get_abstention_message,
+    get_greeting_response,
     is_abstention_response,
+    is_conversational_greeting,
 )
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 from ai_api.Retrieval.Hybrid_Search.rrf_fusion import RRFFusion
@@ -363,6 +365,29 @@ class AugmentedRAG:
         a rule-compliant answer using openai/gpt-oss-120b.
         """
         started = time.perf_counter()
+        question_text = query.text.strip() if isinstance(query, SearchQuery) else str(query).strip()
+        if not question_text:
+            raise ValueError("Question cannot be empty.")
+
+        canonical_mode, retriever = self.get_retriever(mode)
+        retriever_name = retriever.name
+
+        if is_conversational_greeting(question_text):
+            elapsed = time.perf_counter() - started
+            return RAGAnswer(
+                question=question_text,
+                answer=get_greeting_response(question_text),
+                mode=canonical_mode,
+                retriever_name=retriever_name,
+                model=self.llm_client.config.model,
+                abstained=False,
+                hits=[],
+                sources=[],
+                versions=[],
+                conflicts=[],
+                latency_seconds=elapsed,
+            )
+
         canonical_mode, retriever_name, hits = self.retrieve(
             query,
             mode=mode,
@@ -372,7 +397,6 @@ class AugmentedRAG:
             filter_source=filter_source,
             filter_brand=filter_brand,
         )
-        question_text = query.text.strip() if isinstance(query, SearchQuery) else str(query).strip()
 
         if not hits and self.abstain_on_empty:
             elapsed = time.perf_counter() - started
@@ -428,7 +452,7 @@ class AugmentedRAG:
             model=llm_response.model,
             abstained=abstained,
             hits=hits,
-            sources=[_hit_to_source(hit) for hit in hits],
+            sources=[] if abstained else [_hit_to_source(hit) for hit in hits],
             versions=hit_decision.get("versions", []),
             conflicts=conflicts,
             latency_seconds=elapsed,

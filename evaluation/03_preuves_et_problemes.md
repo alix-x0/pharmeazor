@@ -399,6 +399,92 @@ blocage reste un signal de prudence, pas une preuve d'hallucination.
 - Aucun de ces chiffres ne prouve une supériorité clinique : ils mesurent la
   **traçabilité** et l'**exactitude sur 12 vignettes**, pas l'innocuité.
 
+### 6.7 Politique de version des documents
+
+Chaque passage retourné par `/rag/search`, chaque fait utilisé par `/ask` et
+chaque preuve de fait du graphe portent une **clé de version** calculée à la
+lecture, sans réécriture du corpus :
+
+```text
+version_id = v1:<source>:<dossier>/<file_name>@<collection_date>#<sha256(content)[:12]>
+```
+
+Les cinq composants sont `(source, dossier, file_name, collection_date,
+sha256(content)[:12])`. `content` est le contenu du fichier source lorsqu'il
+est disponible (`data/outputs_data/...`) ; à défaut — index ancien ou fichier
+absent — c'est le texte du passage RAG ou la preuve (`description` /
+`evidence_text`) du fait KG. Tous les faits et passages d'un même document
+partagent donc la même version. Deux documents qui partagent le même dossier et
+le même nom de fichier mais qui ont une **date de collecte différente** — ou un
+contenu différent — sont **deux versions distinctes**. À l'inverse, deux
+passages identiques de la même version sont dédupliqués par `version_id`.
+
+Les réponses `/ask` et `/rag/ask` exposent :
+
+```json
+"versions": [
+  {
+    "source_doc": "01_paracetamol/2_2/001_DOLIPRANE.json",
+    "collection_date": "2026-11-10",
+    "precision": "declared_date",
+    "version_id": "v1:anpp:01_paracetamol/001_DOLIPRANE.json@2026-11-10#a1b2c3d4e5f6"
+  }
+]
+```
+
+`precision` reprend la politique de collecte existante : `observed` (date
+réellement observée), `record_updated_at` (date de mise à jour du registre),
+`declared_date` (date déclarée du corpus) ou `unknown`. Les relations KG
+antérieures à la politique de date héritent de la date déclarée `2026-11-10`,
+marquée `declared_date` : aucune date observée n'est inventée. La clé est
+déterministe, lisible et stable pour une version donnée ; elle ne dépend ni de
+l'ordre de retrieval ni du LLM.
+
+### 6.8 Politique de résolution des conflits (P1–P5)
+
+Les conflits R2 (faits KG mono-valués) et RAG_R2 (valeurs numériques
+inter-sources) ne sont **jamais** résolus en silence. Chaque conflit expose les
+deux valeurs, leurs sources, leurs dates, le gagnant éventuel et la règle
+appliquée :
+
+```json
+"conflicts": [
+  {
+    "value_a": "3000 mg",
+    "value_b": "4000 mg",
+    "sources": [
+      "01_paracetamol/2_2/001_DOLIPRANE.json",
+      "01_paracetamol/1_1/009_DOLIPRANE.json"
+    ],
+    "dates": ["2026-11-10", "2025-06-01"],
+    "winner": "3000 mg",
+    "rule": "P1_SOURCE_AUTHORITY"
+  }
+]
+```
+
+Les règles sont appliquées dans cet ordre :
+
+| Règle | Nom | Critère |
+| :---: | :--- | :--- |
+| **P1** | `SOURCE_AUTHORITY` | Rang d'autorité le plus faible : `ANPP_RCP` (1) > `NOMENCLATURE_OFFICIELLE` (2) > `INSTITUTIONNEL_ETRANGER` (3) > `PROFESSIONNEL_ALGERIEN` (4) > `NON_OFFICIEL` (5). |
+| **P2** | `COLLECTION_DATE` | À autorité égale, la date de collecte la plus récente gagne. |
+| **P3** | `INDEPENDENT_AGREEMENT` | À autorité et date égales, la valeur appuyée par le plus de versions indépendantes gagne. |
+| **P4** | `CONFIDENCE` | À égalité des critères précédents, la confiance (ou le score de retrieval) le plus élevé gagne. |
+| **P5** | `UNRESOLVED` | Si tout est à égalité, **aucun gagnant** n'est déclaré : `winner` vaut `null` et les deux valeurs restent rapportées comme désaccord ouvert. |
+
+La réponse textuelle reprend explicitement les deux valeurs, leurs sources et
+leurs dates, puis la règle P1–P5 qui tranche. Un bloc déterministe
+« Divergences entre sources » est ajouté après la réponse du LLM lorsqu'un
+conflit subsiste : même si le modèle oublie de le mentionner, le désaccord et sa
+justification restent visibles. En cas de P5, le texte indique que le désaccord
+reste ouvert au lieu de choisir arbitrairement une valeur.
+
+Les tests couvrent les trois cas demandés : deux dates de collecte produisent
+deux versions ; deux doses contradictoires produisent un conflit résolu avec
+sources, dates, gagnant et règle ; l'absence de désaccord produit une liste
+`conflicts` vide.
+
 ---
 
 ## 7. Tests et reproductibilité
@@ -432,7 +518,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-**Dernier passage :** `111` tests, `OK`
+**Dernier passage :** `127` tests, `OK`
 ([`results/unittest.log`](results/unittest.log)). Le log couvre les suites
 `ai_api/**/test_*.py` et `data/scrapers/test_parse.py`.
 

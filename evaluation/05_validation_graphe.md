@@ -119,6 +119,13 @@ Les métriques « graphe » de `01` et `02` proviennent du relevé
 (`ai_api/Retrieval/knowledge_graph/ingest_neo4j.py`) écrit directement dans
 Neo4j via `GraphStorage` ; aucune mesure de graphe n'est reconstruite hors ligne.
 
+Les politiques de **version de document** (clé à cinq composants calculée à la
+lecture, sans réécriture du corpus) et de **résolution des conflits P1–P5**
+(gagnant, sources, dates, règle, désaccord ouvert en P5) sont documentées dans
+[`03_preuves_et_problemes.md`](03_preuves_et_problemes.md#67-politique-de-version-des-documents)
+§6.7 et
+[§6.8](03_preuves_et_problemes.md#68-politique-de-résolution-des-conflits-p1p5).
+
 > [!NOTE]
 > Les `30` relations validées manuellement (section 2) proviennent de **Neo4j
 > AuraDB**. La base n'était pas joignable lors de la régénération

@@ -7,7 +7,7 @@ import sys
 import types
 import unittest
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 if "fastapi" not in sys.modules:
     try:
@@ -36,7 +36,9 @@ from ai_api.Augmentation.ask_orchestrator import (
     _fetch_subgraph,
     _parse_llm_output,
     _resolve_entities,
+    ask_question,
 )
+from ai_api.Augmentation import ask_orchestrator as orchestrator_module
 from ai_api.Augmentation.rules import ABSTENTION_MARKER, audit_source_citations
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
@@ -231,6 +233,92 @@ class TestAskOrchestrator(unittest.TestCase):
 
         self.assertEqual(len(entities), 1)
         self.assertEqual(entities[0]["id"], "drug_doliprane")
+
+
+class TestAskQuestionConflictPayload(unittest.IsolatedAsyncioTestCase):
+    async def test_conflicting_question_returns_versions_and_resolved_conflicts(self):
+        rows = [
+            {
+                "start_name": "DOLIPRANE", "start_type": "DRUG",
+                "r1_type": "CONTAINS_ACTIVE_INGREDIENT",
+                "r1_props": {
+                    "source_doc": "01_paracetamol/2_2/001_DOLIPRANE.json",
+                    "source_authority": "ANPP_RCP",
+                    "collection_date": "2026-11-10",
+                    "description": "Doliprane contient du paracétamol.",
+                },
+                "mid_name": "PARACÉTAMOL", "mid_type": "ACTIVE_INGREDIENT",
+                "r2_type": "HAS_MAX_DOSE",
+                "r2_props": {
+                    "source_doc": "01_paracetamol/2_2/001_DOLIPRANE.json",
+                    "source_authority": "ANPP_RCP",
+                    "collection_date": "2026-11-10",
+                    "description": "Dose maximale : 4 g par jour.",
+                },
+                "end_name": "4 g/jour", "end_type": "DOSAGE_RULE",
+            },
+            {
+                "start_name": "DOLIPRANE", "start_type": "DRUG",
+                "r1_type": "CONTAINS_ACTIVE_INGREDIENT",
+                "r1_props": {
+                    "source_doc": "01_paracetamol/1_1/009_DOLIPRANE.json",
+                    "source_authority": "PROFESSIONNEL_ALGERIEN",
+                    "collection_date": "2025-06-01",
+                    "description": "Doliprane contient du paracétamol.",
+                },
+                "mid_name": "PARACÉTAMOL", "mid_type": "ACTIVE_INGREDIENT",
+                "r2_type": "HAS_MAX_DOSE",
+                "r2_props": {
+                    "source_doc": "01_paracetamol/1_1/009_DOLIPRANE.json",
+                    "source_authority": "PROFESSIONNEL_ALGERIEN",
+                    "collection_date": "2025-06-01",
+                    "description": "Dose maximale : 3 g par jour.",
+                },
+                "end_name": "3 g/jour", "end_type": "DOSAGE_RULE",
+            },
+        ]
+        entities = [
+            {
+                "id": "doliprane",
+                "name": "DOLIPRANE",
+                "entity_type": "DRUG",
+                "matched_keyword": "doliprane",
+            }
+        ]
+        driver = MagicMock()
+
+        with (
+            patch.object(orchestrator_module, "_open_driver", return_value=driver),
+            patch.object(orchestrator_module, "_resolve_entities", return_value=entities),
+            patch.object(orchestrator_module, "_fetch_subgraph", return_value=(rows, [])),
+            patch.object(
+                orchestrator_module,
+                "_call_llm",
+                return_value='{"answer": "La dose maximale est indiquée dans les sources.", "sources": [], "abstained": false}',
+            ),
+        ):
+            result = await ask_question(
+                "Quelle est la dose maximale du Doliprane ?"
+            )
+
+        self.assertGreaterEqual(len(result["versions"]), 2)
+        self.assertEqual(
+            len({version["version_id"] for version in result["versions"]}),
+            len(result["versions"]),
+        )
+        self.assertEqual(len(result["conflicts"]), 1)
+        conflict = result["conflicts"][0]
+        self.assertEqual(conflict["value_a"], "4 g/jour")
+        self.assertEqual(conflict["value_b"], "3 g/jour")
+        self.assertEqual(conflict["winner"], "4 g/jour")
+        self.assertEqual(conflict["rule"], "P1_SOURCE_AUTHORITY")
+        self.assertEqual(
+            conflict["dates"], ["2026-11-10", "2025-06-01"]
+        )
+        self.assertIn("Divergences entre sources", result["answer"])
+        self.assertIn("P1_SOURCE_AUTHORITY", result["answer"])
+        self.assertEqual(result["trace"]["num_versions"], len(result["versions"]))
+        driver.close.assert_called_once()
 
 
 if __name__ == "__main__":

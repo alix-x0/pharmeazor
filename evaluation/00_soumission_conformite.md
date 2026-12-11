@@ -110,7 +110,7 @@ Décision : Partiellement rempli.
   `R5` 0, `R6` 2, `R7` 0, `NUMERIC_VERIFY` 10.
 - RAG hybride : `RAG_R1` 12 (`60` passages gardés, `0` rejeté), `RAG_R2` 12
   (`0` conflit), `NUMERIC_VERIFY` 12 (`61` valeurs, `14` absentes, `7` bloquées).
-- Tests : `111` tests, `OK` (`results/unittest.log`).
+- Tests : `127` tests, `OK` (`results/unittest.log`).
 - Graphe : `111 145` relations, `604` rejetées par la validation de citation.
 - Validation manuelle : `21/30` justes (`70,0 %`), `8` fausses, `1` incertaine.
 - Détail : `05`, `06` §2.

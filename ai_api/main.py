@@ -323,6 +323,7 @@ def rag_search(request: RAGSearchRequest) -> Dict[str, Any]:
     """
     try:
         from ai_api.Retrieval.vector_search.retriever import search_drugs
+        from ai_api.provenance import annotate_document_version
         results = search_drugs(
             query=request.query,
             limit=request.top_k,
@@ -335,6 +336,10 @@ def rag_search(request: RAGSearchRequest) -> Dict[str, Any]:
             bm25_weight=request.bm25_weight,
             rrf_k=request.rrf_k,
         )
+        for result in results:
+            if not isinstance(result.metadata, dict):
+                result.metadata = {}
+            annotate_document_version(result.content or "", result.metadata)
         return {
             "query": request.query,
             "mode": request.mode,

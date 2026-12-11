@@ -29,7 +29,10 @@ from ai_api.Augmentation.rules import (
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
 if load_dotenv is not None:
-    load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
+    _api_dir = os.path.dirname(os.path.dirname(__file__))
+    _root_dir = os.path.dirname(_api_dir)
+    load_dotenv(os.path.join(_root_dir, ".env"))
+    load_dotenv(os.path.join(_api_dir, ".env"), override=True)
 
 
 router = APIRouter(prefix="/kg", tags=["kg-reasoning"])

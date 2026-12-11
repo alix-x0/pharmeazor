@@ -149,7 +149,16 @@ class QdrantVectorStore:
             self._client = client
             return self._client
         except Exception as e:
-            fallback_path = Path(__file__).resolve().parent / "qdrant" / "storage"
+            base_dir = Path(__file__).resolve().parent
+            primary_path = base_dir / "qdrant" / "storage"
+            nested_path = base_dir / "qdrant" / "qdrant" / "storage"
+            collection_name = self.config.collection_name
+            if (primary_path / "collection" / collection_name).exists():
+                fallback_path = primary_path
+            elif (nested_path / "collection" / collection_name).exists():
+                fallback_path = nested_path
+            else:
+                fallback_path = primary_path
             fallback_path.mkdir(parents=True, exist_ok=True)
             logger.warning(
                 "Qdrant server at %s is not running (%s). "

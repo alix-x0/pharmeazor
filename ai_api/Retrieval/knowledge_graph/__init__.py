@@ -9,14 +9,6 @@ from ai_api.Retrieval.knowledge_graph.entity_extractor import (
     make_entity_id,
     normalize_string,
 )
-from ai_api.Retrieval.knowledge_graph.graph_builder import (
-    DEFAULT_GRAPH_PATH,
-    GraphBuilder,
-    GraphBuildStats,
-    KnowledgeGraphBuilder,
-    build_knowledge_graph,
-    load_knowledge_graph,
-)
 from ai_api.Retrieval.knowledge_graph.entity_normalizer import (
     EntityNormalizer,
     default_normalizer,
@@ -27,16 +19,6 @@ from ai_api.Retrieval.knowledge_graph.graph_storage import (
     MissingEntityError,
     Neo4jConfig,
     default_storage,
-)
-from ai_api.Retrieval.knowledge_graph.graph_retriever import (
-    GraphFact,
-    GraphRetrievalResult,
-    GraphRetriever,
-)
-from ai_api.Retrieval.knowledge_graph.graph_validator import (
-    ConflictReport,
-    GraphValidator,
-    NumericCheckResult,
 )
 from ai_api.Retrieval.knowledge_graph.ontology import (
     EntityType,
@@ -74,18 +56,6 @@ __all__ = [
     "verify_text_in_document",
     "RelationshipExtractor",
     "ExtractionResult",
-    "GraphBuilder",
-    "KnowledgeGraphBuilder",
-    "GraphBuildStats",
-    "DEFAULT_GRAPH_PATH",
-    "build_knowledge_graph",
-    "load_knowledge_graph",
-    "GraphFact",
-    "GraphRetrievalResult",
-    "GraphRetriever",
-    "ConflictReport",
-    "GraphValidator",
-    "NumericCheckResult",
     "default_extractor",
     "GraphStorage",
     "Neo4jConfig",

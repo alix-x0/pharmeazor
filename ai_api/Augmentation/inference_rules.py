@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import Any
 
+from ai_api.Augmentation.rule_metrics import new_counters, record
+
 SINGLE_VALUED_RELATIONS = {
     "HAS_MAX_DOSE",
     "HAS_POSOLOGY",
@@ -367,11 +369,17 @@ def apply_rules(
     paths: list[Any] | None = None,
 ) -> dict:
     rules_applied: list[str] = []
+    counters = new_counters()
+    rule_stats: dict[str, dict[str, Any]] = {}
 
     facts = rows_to_facts(rows)
+    record(counters, "R0_flatten")
+    rule_stats["R0_flatten"] = {"rows": len(rows), "facts": len(facts)}
     rules_applied.append(f"R0_flatten: {len(facts)} Fact from {len(rows)} row ")
 
     if not entities:
+        record(counters, "R5_abstain_no_entity")
+        rule_stats["R5_abstain_no_entity"] = {"facts_dropped": len(facts)}
         return {
             "kept": [],
             "dropped": facts,
@@ -381,10 +389,17 @@ def apply_rules(
             "abstained": True,
             "reason": "no_entity_resolved",
             "rules_applied": rules_applied + ["R5_abstain: No entity found in the question"],
+            "rule_counters": counters,
+            "rule_stats": rule_stats,
         }
 
     is_ambiguous, ambiguous_names = _has_ambiguous_entities(entities)
     if is_ambiguous:
+        record(counters, "R6_abstain_ambiguous_entity")
+        rule_stats["R6_abstain_ambiguous_entity"] = {
+            "facts_dropped": len(facts),
+            "ambiguous_entities": len(ambiguous_names),
+        }
         return {
             "kept": [],
             "dropped": facts,
@@ -394,14 +409,20 @@ def apply_rules(
             "abstained": True,
             "reason": f"ambiguous: {ambiguous_names}",
             "rules_applied": rules_applied + ["R6_abstain: Multiple entities ask for a well explaination"],
+            "rule_counters": counters,
+            "rule_stats": rule_stats,
         }
 
     kept, dropped = dedupe_keep_best(facts)
+    record(counters, "R1_dedupe")
+    rule_stats["R1_dedupe"] = {"kept": len(kept), "dropped": len(dropped)}
     rules_applied.append(
         f"R1_dedupe: we kept {len(kept)}، and dropped {len(dropped)}"
     )
 
     conflicts = detect_conflicts(kept)
+    record(counters, "R2_conflicts")
+    rule_stats["R2_conflicts"] = {"conflicts": len(conflicts)}
     rules_applied.append(
         f"R2_conflicts: we detected {len(conflicts)} conflict"
     )
@@ -412,15 +433,24 @@ def apply_rules(
         raw_chains = paths_to_chains(paths)
         kept_chains, dropped_chains = filter_and_dedupe_chains(raw_chains)
         chain_conflicts = detect_chain_conflicts(kept_chains)
+        record(counters, "R3_chains")
+        rule_stats["R3_chains"] = {
+            "kept": len(kept_chains),
+            "dropped": len(dropped_chains),
+        }
         rules_applied.append(
             f"R3_chains: kept {len(kept_chains)} multi-hop chain(s), dropped {len(dropped_chains)}"
         )
         if chain_conflicts:
+            record(counters, "R4_chain_conflicts")
+            rule_stats["R4_chain_conflicts"] = {"conflicts": len(chain_conflicts)}
             rules_applied.append(
                 f"R4_chain_conflicts: detected {len(chain_conflicts)} chain conflict(s)"
             )
 
     if not kept and not kept_chains:
+        record(counters, "R7_abstain_no_facts")
+        rule_stats["R7_abstain_no_facts"] = {"facts_kept": 0}
         return {
             "kept": [],
             "dropped": dropped,
@@ -430,6 +460,8 @@ def apply_rules(
             "abstained": True,
             "reason": "no_facts_retrieved",
             "rules_applied": rules_applied + ["R7_abstain: No facts to use "],
+            "rule_counters": counters,
+            "rule_stats": rule_stats,
         }
 
     if len(kept) > MAX_FACTS_TO_LLM:
@@ -448,4 +480,6 @@ def apply_rules(
         "abstained":       False,
         "reason":          None,
         "rules_applied":   rules_applied,
+        "rule_counters":   counters,
+        "rule_stats":      rule_stats,
     }

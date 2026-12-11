@@ -1,5 +1,17 @@
 # Évaluation Live Neo4j vs LLM seul (FR & AR) — 50 questions
 
+> [!IMPORTANT]
+> **Relevé historique.** Ce benchmark a été exécuté contre Neo4j AuraDB
+> (`fee6d659`). La base n'était plus joignable le 2026-12-09
+> (`getaddrinfo failed`), donc ces résultats **n'ont pas été régénérés**.
+> `01`/`02` utilisent ce relevé Neo4j, daté du 2026-12-05.
+>
+> **Périmètre GT.** « in-corpus 28 » = au moins un fichier de référence existe
+> exactement dans le corpus filtré. Le Hit@3 live n'a **pas** été recalculé
+> après la correction de `TR-04` (2026-12-09) ; les chiffres de ce document
+> restent ceux du relevé d'origine. Voir `03_preuves_et_problemes.md` §4.1 pour
+> les périmètres `strict` / `any_exact` / `résolu` utilisés dans `01` et `02`.
+
 ## 1. Taille réelle de la base Live Neo4j (`ai_api/.env`)
 - **Nœuds totaux :** `15,287`
 - **Arêtes totales :** `111,145`

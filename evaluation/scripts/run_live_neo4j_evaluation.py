@@ -33,8 +33,23 @@ if str(PROJECT_ROOT) not in sys.path:
 load_dotenv(PROJECT_ROOT / "ai_api" / ".env", override=False)
 
 from ai_api.Retrieval.knowledge_graph.entity_extractor import normalize_string
-from ai_api.Retrieval.knowledge_graph.graph_builder import _QUERY_STOPWORDS
 from ai_api.Retrieval.vector_search.chunking import DEFAULT_DATA_DIR
+
+_QUERY_STOPWORDS = {
+    "a", "ai", "ainsi", "all", "and", "as", "at", "au", "aucun", "aucune",
+    "aux", "avec", "be", "by", "cas", "ce", "ces", "cet", "cette", "chez",
+    "comment", "con", "contre", "dans", "de", "des", "doit", "donc", "dont",
+    "dose", "du", "elle", "en", "entre", "est", "et", "etre", "for", "from",
+    "generale", "il", "ils", "in", "is", "it", "je", "jour", "jusqu", "l",
+    "la", "le", "les", "leur", "leurs", "lors", "ma", "mais", "me", "medicament",
+    "medicaments", "mes", "mon", "ne", "ni", "non", "nos", "notre", "nous",
+    "of", "on", "or", "ou", "par", "pas", "pendant", "peut", "peuvent", "plus",
+    "pour", "prendre", "prise", "prises", "qu", "quand", "que", "quel", "quelle",
+    "quelles", "quels", "qui", "regle", "s", "sa", "sans", "se", "ses", "si",
+    "sont", "sous", "sur", "ta", "te", "tes", "that", "the", "this", "to",
+    "ton", "tous", "tout", "toute", "toutes", "traitement", "un", "une", "vers",
+    "vos", "votre", "vous", "with", "y",
+}
 
 QUESTIONS_PATH = PROJECT_ROOT / "data" / "docs" / "questions_50_clinique.json"
 LLM_FR_PATH = PROJECT_ROOT / "LLM_responses" / "raw_responses.jsonl"

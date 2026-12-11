@@ -1,0 +1,124 @@
+{
+  "questions": 12,
+  "configurations": {
+    "llm_only": {
+      "labels": {
+        "exact": 5,
+        "partial": 7,
+        "false": 0,
+        "abstention": 0
+      },
+      "exact_or_partial": 12,
+      "citation_answers": 0,
+      "judge_sources": {
+        "llm_judge": 5,
+        "heuristic": 7,
+        "missing": 0
+      },
+      "numeric_blocked": null,
+      "median_latency_s": 8.219
+    },
+    "rag_hybrid": {
+      "labels": {
+        "exact": 5,
+        "partial": 2,
+        "false": 2,
+        "abstention": 3
+      },
+      "exact_or_partial": 7,
+      "citation_answers": 12,
+      "judge_sources": {
+        "llm_judge": 6,
+        "heuristic": 6,
+        "missing": 0
+      },
+      "numeric_blocked": 7,
+      "median_latency_s": 27.778
+    }
+  },
+  "rules": {
+    "llm_only": {
+      "total_requests": 12,
+      "triggered": {},
+      "counters": {
+        "R0_flatten": 0,
+        "R1_dedupe": 0,
+        "R2_conflicts": 0,
+        "R3_chains": 0,
+        "R4_chain_conflicts": 0,
+        "R5_abstain_no_entity": 0,
+        "R6_abstain_ambiguous_entity": 0,
+        "R7_abstain_no_facts": 0,
+        "RAG_R1_authority": 0,
+        "RAG_R2_conflicts": 0,
+        "RAG_R3_abstain_no_authoritative_hit": 0,
+        "NUMERIC_VERIFY": 0
+      },
+      "stats": {},
+      "trigger_rate": {
+        "R0_flatten": 0.0,
+        "R1_dedupe": 0.0,
+        "R2_conflicts": 0.0,
+        "R3_chains": 0.0,
+        "R4_chain_conflicts": 0.0,
+        "R5_abstain_no_entity": 0.0,
+        "R6_abstain_ambiguous_entity": 0.0,
+        "R7_abstain_no_facts": 0.0,
+        "RAG_R1_authority": 0.0,
+        "RAG_R2_conflicts": 0.0,
+        "RAG_R3_abstain_no_authoritative_hit": 0.0,
+        "NUMERIC_VERIFY": 0.0
+      }
+    },
+    "rag_hybrid": {
+      "total_requests": 12,
+      "triggered": {
+        "RAG_R1_authority": 12,
+        "RAG_R2_conflicts": 12,
+        "NUMERIC_VERIFY": 12
+      },
+      "counters": {
+        "R0_flatten": 0,
+        "R1_dedupe": 0,
+        "R2_conflicts": 0,
+        "R3_chains": 0,
+        "R4_chain_conflicts": 0,
+        "R5_abstain_no_entity": 0,
+        "R6_abstain_ambiguous_entity": 0,
+        "R7_abstain_no_facts": 0,
+        "RAG_R1_authority": 12,
+        "RAG_R2_conflicts": 12,
+        "RAG_R3_abstain_no_authoritative_hit": 0,
+        "NUMERIC_VERIFY": 12
+      },
+      "stats": {
+        "RAG_R1_authority": {
+          "kept": 60,
+          "dropped": 0
+        },
+        "RAG_R2_conflicts": {
+          "conflicts": 0
+        },
+        "NUMERIC_VERIFY": {
+          "claims": 61,
+          "unverified": 14,
+          "blocked": 7
+        }
+      },
+      "trigger_rate": {
+        "R0_flatten": 0.0,
+        "R1_dedupe": 0.0,
+        "R2_conflicts": 0.0,
+        "R3_chains": 0.0,
+        "R4_chain_conflicts": 0.0,
+        "R5_abstain_no_entity": 0.0,
+        "R6_abstain_ambiguous_entity": 0.0,
+        "R7_abstain_no_facts": 0.0,
+        "RAG_R1_authority": 1.0,
+        "RAG_R2_conflicts": 1.0,
+        "RAG_R3_abstain_no_authoritative_hit": 0.0,
+        "NUMERIC_VERIFY": 1.0
+      }
+    }
+  }
+}

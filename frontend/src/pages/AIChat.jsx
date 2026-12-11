@@ -14,6 +14,9 @@ import {
   Search,
   Trash2,
   MessageSquare,
+  Database,
+  GitBranch,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +47,20 @@ const STARTER_PROMPTS = {
 const LEGACY_MESSAGES_KEY = "pharmeazor_ai_chat_messages";
 const SESSIONS_STORAGE_KEY = "pharmeazor_ai_chat_sessions";
 const ACTIVE_SESSION_KEY = "pharmeazor_ai_chat_active_id";
+const CHAT_MODE_STORAGE_KEY = "pharmeazor_ai_chat_mode";
+const RAG_MODE_STORAGE_KEY = "pharmeazor_ai_rag_mode";
+
+const AI_MODES = [
+  { id: "rag", label: "RAG", description: "Corpus + RRF", icon: Database },
+  { id: "kg", label: "KG", description: "Neo4j Graph", icon: GitBranch },
+  { id: "llm_only", label: "LLM Only", description: "Baseline", icon: Zap },
+];
+
+const RAG_SUB_MODES = [
+  { id: "hybrid", label: "Hybrid" },
+  { id: "semantic", label: "Semantic" },
+  { id: "bm25", label: "BM25" },
+];
 
 function createSessionId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
@@ -71,6 +88,10 @@ function sanitizeMessages(list) {
       role: msg.role,
       content: msg.content,
       ...(msg.model ? { model: msg.model } : {}),
+      ...(msg.mode ? { mode: msg.mode } : {}),
+      ...(msg.retrievalMode ? { retrievalMode: msg.retrievalMode } : {}),
+      ...(typeof msg.abstained === "boolean" ? { abstained: msg.abstained } : {}),
+      ...(Array.isArray(msg.sources) ? { sources: msg.sources } : {}),
     }));
 }
 
@@ -140,6 +161,24 @@ export default function AIChat({ embedded = false }) {
   const [error, setError] = useState(null);
   const [lastFailedMessage, setLastFailedMessage] = useState("");
   const [modelName, setModelName] = useState("openai/gpt-oss-120b");
+  const [chatMode, setChatMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(CHAT_MODE_STORAGE_KEY);
+      if (saved && ["rag", "kg", "llm_only"].includes(saved)) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return "rag";
+  });
+  const [ragMode, setRagMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(RAG_MODE_STORAGE_KEY);
+      if (saved && ["hybrid", "semantic", "bm25"].includes(saved)) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return "hybrid";
+  });
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -192,6 +231,15 @@ export default function AIChat({ embedded = false }) {
       // Ignore storage quota or private-mode errors
     }
   }, [sessions, activeSessionId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAT_MODE_STORAGE_KEY, chatMode);
+      localStorage.setItem(RAG_MODE_STORAGE_KEY, ragMode);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [chatMode, ragMode]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -262,6 +310,8 @@ export default function AIChat({ embedded = false }) {
       const data = await sendAIChatMessage({
         message: trimmed,
         history: historyBeforeSend,
+        mode: chatMode,
+        ragMode,
       });
 
       if (data?.model) {
@@ -276,6 +326,10 @@ export default function AIChat({ embedded = false }) {
             role: "assistant",
             content: data.reply,
             model: data.model || modelName,
+            mode: data.mode || chatMode,
+            retrievalMode: data.retrieval_mode || (chatMode === "rag" ? ragMode : chatMode),
+            abstained: Boolean(data.abstained),
+            sources: Array.isArray(data.sources) ? data.sources : [],
           },
         ],
         trimmed
@@ -607,9 +661,33 @@ export default function AIChat({ embedded = false }) {
                     }`}
                   >
                     <div>{msg.content}</div>
-                    {msg.role === "assistant" && msg.model && (
-                      <div className="mt-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800 text-[10px] text-slate-400 dark:text-zinc-500">
-                        <span>{msg.model}</span>
+                    {msg.role === "assistant" && (msg.model || msg.mode) && (
+                      <div className="mt-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800 flex flex-wrap items-center gap-2 text-[10px] text-slate-400 dark:text-zinc-500">
+                        {msg.model && <span>{msg.model}</span>}
+                        {msg.mode && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-medium uppercase">
+                            {msg.mode === "rag" && msg.retrievalMode
+                              ? `RAG · ${msg.retrievalMode}`
+                              : msg.mode === "kg"
+                                ? "KG · Neo4j"
+                                : "LLM Only"}
+                          </span>
+                        )}
+                        {msg.abstained && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-medium">
+                            Abstained
+                          </span>
+                        )}
+                        {Array.isArray(msg.sources) && msg.sources.length > 0 && (
+                          <span className="truncate max-w-full">
+                            Sources:{" "}
+                            {msg.sources
+                              .slice(0, 3)
+                              .map((s) => s.brand || s.dci || s.source || s.file_name || "doc")
+                              .join(", ")}
+                            {msg.sources.length > 3 ? ` +${msg.sources.length - 3}` : ""}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -675,6 +753,66 @@ export default function AIChat({ embedded = false }) {
 
           {/* Input Bar */}
           <div className="shrink-0 border-t border-slate-100 dark:border-zinc-800 px-4 sm:px-6 pt-3 pb-3 bg-white dark:bg-zinc-950">
+            {/* 3-Way Mode Switcher (RAG / KG / LLM Only) + RAG Sub-Mode */}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div
+                role="group"
+                aria-label="AI answer mode"
+                className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800"
+              >
+                {AI_MODES.map((m) => {
+                  const Icon = m.icon;
+                  const active = chatMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setChatMode(m.id)}
+                      title={m.description}
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50 ${
+                        active
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-zinc-800"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {chatMode === "rag" && (
+                <div
+                  role="group"
+                  aria-label="RAG retrieval strategy"
+                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-50 dark:bg-zinc-900/70 border border-slate-200/70 dark:border-zinc-800"
+                >
+                  {RAG_SUB_MODES.map((sub) => {
+                    const active = ragMode === sub.id;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => setRagMode(sub.id)}
+                        aria-pressed={active}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all disabled:opacity-50 ${
+                          active
+                            ? "bg-white dark:bg-zinc-800 text-primary shadow-xs border border-slate-200/80 dark:border-zinc-700"
+                            : "text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200"
+                        }`}
+                      >
+                        {sub.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <form onSubmit={handleSubmit} className="flex items-end gap-3">
               <textarea
                 ref={inputRef}

@@ -4,12 +4,24 @@ import api from "@/api/api";
  * Send a chat message and conversation history to the backend GPT-OSS-120B endpoint.
  * Never connects directly to the AI provider or touches any API key.
  */
-export async function sendAIChatMessage({ message, history = [], temperature = 0.4, maxTokens }) {
+export async function sendAIChatMessage({
+  message,
+  history = [],
+  temperature = 0.4,
+  maxTokens,
+  mode = "rag",
+  ragMode = "hybrid",
+}) {
   const payload = {
     message,
     history: history.map(({ role, content }) => ({ role, content })),
     temperature,
+    mode,
   };
+
+  if (mode === "rag" && ragMode) {
+    payload.rag_mode = ragMode;
+  }
 
   if (typeof maxTokens === "number") {
     payload.max_tokens = maxTokens;

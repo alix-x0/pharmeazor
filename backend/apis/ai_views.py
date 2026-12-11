@@ -9,6 +9,7 @@ from .services.ai_chat_service import (
     MAX_HISTORY_MESSAGES,
     MAX_MESSAGE_LENGTH,
     AIChatServiceError,
+    ask_ai_api_mode,
     generate_ai_chat_reply,
     get_ai_status,
 )
@@ -29,6 +30,17 @@ class AIChatRequestSerializer(serializers.Serializer):
     history = ChatHistoryItemSerializer(many=True, required=False, default=list)
     temperature = serializers.FloatField(required=False, min_value=0.0, max_value=2.0, default=0.4)
     max_tokens = serializers.IntegerField(required=False, min_value=1, max_value=4096)
+    mode = serializers.ChoiceField(
+        choices=["llm_only", "rag", "kg", "rag_hybrid", "rag_semantic", "rag_bm25", "rag_keyword"],
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+    rag_mode = serializers.ChoiceField(
+        choices=["hybrid", "semantic", "bm25", "keyword"],
+        required=False,
+        default="hybrid",
+    )
 
     def validate_history(self, value):
         if len(value) > MAX_HISTORY_MESSAGES:
@@ -60,12 +72,23 @@ def ai_chat(request):
 
     validated = serializer.validated_data
     try:
-        result = generate_ai_chat_reply(
-            message=validated["message"],
-            history=validated.get("history"),
-            temperature=validated.get("temperature", 0.4),
-            max_tokens=validated.get("max_tokens"),
-        )
+        selected_mode = validated.get("mode")
+        if selected_mode:
+            result = ask_ai_api_mode(
+                message=validated["message"],
+                mode=selected_mode,
+                rag_mode=validated.get("rag_mode", "hybrid"),
+                history=validated.get("history"),
+                temperature=validated.get("temperature", 0.4),
+                max_tokens=validated.get("max_tokens"),
+            )
+        else:
+            result = generate_ai_chat_reply(
+                message=validated["message"],
+                history=validated.get("history"),
+                temperature=validated.get("temperature", 0.4),
+                max_tokens=validated.get("max_tokens"),
+            )
         return Response(result, status=status.HTTP_200_OK)
     except AIChatServiceError as exc:
         payload = {

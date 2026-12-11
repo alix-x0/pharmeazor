@@ -160,3 +160,86 @@ class AIChatAPITests(APITestCase):
         response = self.client.post("/api/ai/chat/", {"message": "Hello"}, format="json")
         self.assertEqual(response.status_code, 504)
         self.assertEqual(response.data["error_code"], "ai_timeout")
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_chat_rag_mode_routes_to_fastapi(self, mock_post):
+        mock_post.return_value = _mock_response(
+            status_code=200,
+            json_data={
+                "question": "Dose max doliprane?",
+                "answer": "3 g par jour en règle générale.",
+                "mode": "hybrid",
+                "model": "openai/gpt-oss-120b",
+                "abstained": False,
+                "sources": [{"brand": "DOLIPRANE", "dci": "paracetamol", "source": "bdpm"}],
+            },
+        )
+        response = self.client.post(
+            "/api/ai/chat/",
+            {"message": "Dose max doliprane?", "mode": "rag", "rag_mode": "hybrid"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["reply"], "3 g par jour en règle générale.")
+        self.assertEqual(response.data["mode"], "rag")
+        self.assertEqual(response.data["retrieval_mode"], "hybrid")
+        self.assertEqual(len(response.data["sources"]), 1)
+        self.assertEqual(mock_post.call_args.args[0], "http://localhost:8001/rag/ask")
+        self.assertEqual(mock_post.call_args.kwargs["json"], {"question": "Dose max doliprane?", "mode": "hybrid"})
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_chat_kg_mode_routes_to_fastapi(self, mock_post):
+        mock_post.return_value = _mock_response(
+            status_code=200,
+            json_data={
+                "question": "Interactions paracetamol?",
+                "answer": "Attention avec les anticoagulants.",
+                "model": "openai/gpt-oss-120b",
+                "abstained": False,
+                "sources": ["bdpm_001.json"],
+            },
+        )
+        response = self.client.post(
+            "/api/ai/chat/",
+            {"message": "Interactions paracetamol?", "mode": "kg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["mode"], "kg")
+        self.assertEqual(response.data["retrieval_mode"], "neo4j_kg")
+        self.assertEqual(mock_post.call_args.args[0], "http://localhost:8001/ask")
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_chat_llm_only_mode_routes_to_fastapi_baseline(self, mock_post):
+        mock_post.return_value = _mock_response(
+            status_code=200,
+            json_data={
+                "question": "Hello",
+                "answer": "General baseline answer.",
+                "model": "openai/gpt-oss-120b",
+            },
+        )
+        response = self.client.post(
+            "/api/ai/chat/",
+            {"message": "Hello", "mode": "llm_only"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["mode"], "llm_only")
+        self.assertEqual(response.data["retrieval_mode"], "baseline")
+        self.assertEqual(mock_post.call_args.args[0], "http://localhost:8001/ask/baseline")
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_chat_kg_unreachable_returns_503(self, mock_post):
+        mock_post.side_effect = requests.exceptions.ConnectionError("Connection refused")
+        response = self.client.post(
+            "/api/ai/chat/",
+            {"message": "Hello", "mode": "kg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data["error_code"], "ai_api_unreachable")

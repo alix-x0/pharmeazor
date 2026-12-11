@@ -66,6 +66,7 @@ def _get_config() -> Dict[str, Any]:
         "model": model,
         "timeout": timeout,
         "max_tokens": max_tokens,
+        "fastapi_base": (getattr(settings, "FASTAPI_BASE", "http://localhost:8001") or "http://localhost:8001").strip().rstrip("/"),
     }
 
 
@@ -77,6 +78,9 @@ def get_ai_status() -> Dict[str, Any]:
         "configured": bool(cfg["api_key"]),
         "model": cfg["model"],
         "provider": "groq",
+        "fastapi_base": cfg["fastapi_base"],
+        "modes": ["rag", "kg", "llm_only"],
+        "rag_modes": ["hybrid", "semantic", "bm25"],
     }
 
 
@@ -289,5 +293,161 @@ def generate_ai_chat_reply(
     return {
         "reply": reply,
         "model": data.get("model") or cfg["model"],
+        "usage": data.get("usage") or {},
+    }
+
+
+def _extract_fastapi_detail(response: requests.Response) -> str:
+    try:
+        payload = response.json()
+        if isinstance(payload, dict) and payload.get("detail"):
+            return str(payload["detail"])
+    except ValueError:
+        pass
+    return (response.text or "").strip()[:300]
+
+
+def _normalize_sources(raw_sources: Any) -> List[Dict[str, Any]]:
+    if not isinstance(raw_sources, list):
+        return []
+    normalized: List[Dict[str, Any]] = []
+    for item in raw_sources:
+        if isinstance(item, dict):
+            normalized.append(item)
+        elif isinstance(item, str) and item.strip():
+            normalized.append({"source": item.strip()})
+    return normalized
+
+
+def ask_ai_api_mode(
+    message: str,
+    mode: str,
+    rag_mode: str = "hybrid",
+    history: Optional[List[Dict[str, Any]]] = None,
+    temperature: float = 0.4,
+    max_tokens: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Route a chat question to one of ai_api's modes: rag (hybrid/semantic/bm25), kg, or llm_only."""
+    cleaned_message = (message or "").strip()
+    if not cleaned_message:
+        raise AIChatServiceError(
+            message="Message cannot be empty.",
+            status_code=400,
+            error_code="empty_message",
+        )
+    if len(cleaned_message) > MAX_MESSAGE_LENGTH:
+        raise AIChatServiceError(
+            message=f"Message exceeds the maximum length of {MAX_MESSAGE_LENGTH} characters.",
+            status_code=400,
+            error_code="message_too_long",
+        )
+
+    cfg = _get_config()
+    fastapi_base = cfg["fastapi_base"]
+    norm_mode = (mode or "llm_only").strip().lower()
+    norm_rag_mode = (rag_mode or "hybrid").strip().lower()
+
+    if norm_mode in {"rag_hybrid", "rag_semantic", "rag_bm25", "rag_keyword"}:
+        norm_rag_mode = norm_mode.split("_", 1)[1]
+        norm_mode = "rag"
+
+    if norm_rag_mode == "keyword":
+        norm_rag_mode = "bm25"
+
+    if norm_mode == "llm_only":
+        endpoint = f"{fastapi_base}/ask/baseline"
+        payload: Dict[str, Any] = {"question": cleaned_message}
+        retrieval_mode = "baseline"
+    elif norm_mode == "kg":
+        endpoint = f"{fastapi_base}/ask"
+        payload = {"question": cleaned_message}
+        retrieval_mode = "neo4j_kg"
+    elif norm_mode == "rag":
+        if norm_rag_mode not in {"hybrid", "semantic", "bm25"}:
+            raise AIChatServiceError(
+                message=f"Unsupported RAG retrieval mode '{rag_mode}'. Choose hybrid, semantic, or bm25.",
+                status_code=400,
+                error_code="invalid_rag_mode",
+            )
+        endpoint = f"{fastapi_base}/rag/ask"
+        payload = {"question": cleaned_message, "mode": norm_rag_mode}
+        retrieval_mode = norm_rag_mode
+    else:
+        raise AIChatServiceError(
+            message=f"Unsupported AI mode '{mode}'. Choose rag, kg, or llm_only.",
+            status_code=400,
+            error_code="invalid_ai_mode",
+        )
+
+    try:
+        response = requests.post(
+            endpoint,
+            json=payload,
+            timeout=cfg["timeout"],
+        )
+    except requests.exceptions.Timeout as exc:
+        logger.warning("ai_api request timed out (%s) after %.1fs", endpoint, cfg["timeout"])
+        raise AIChatServiceError(
+            message="The AI service took too long to respond. Please try again.",
+            status_code=504,
+            error_code="ai_timeout",
+        ) from exc
+    except requests.exceptions.RequestException as exc:
+        logger.warning("ai_api connection error (%s): %s", endpoint, type(exc).__name__)
+        if norm_mode == "llm_only" and cfg["api_key"]:
+            fallback = generate_ai_chat_reply(
+                message=cleaned_message,
+                history=history,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            return {
+                **fallback,
+                "mode": "llm_only",
+                "retrieval_mode": "groq_direct_fallback",
+                "abstained": False,
+                "sources": [],
+                "fallback_used": True,
+            }
+        raise AIChatServiceError(
+            message=f"Cannot connect to ai_api at {fastapi_base}. Make sure FastAPI (port 8001) is running.",
+            status_code=503,
+            error_code="ai_api_unreachable",
+        ) from exc
+
+    if not response.ok:
+        detail = _extract_fastapi_detail(response)
+        mapped_status = response.status_code if response.status_code in {400, 404, 422, 429, 503, 504} else 502
+        raise AIChatServiceError(
+            message=detail or f"ai_api returned HTTP {response.status_code}.",
+            status_code=mapped_status,
+            error_code="ai_api_error",
+        )
+
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise AIChatServiceError(
+            message="ai_api returned an invalid JSON response.",
+            status_code=502,
+            error_code="invalid_ai_response",
+        ) from exc
+
+    reply = (data.get("answer") or data.get("reply") or "").strip()
+    if not reply:
+        raise AIChatServiceError(
+            message="ai_api returned an empty answer.",
+            status_code=502,
+            error_code="empty_ai_response",
+        )
+
+    return {
+        "reply": reply,
+        "model": data.get("model") or cfg["model"],
+        "mode": norm_mode,
+        "retrieval_mode": data.get("mode") or retrieval_mode,
+        "abstained": bool(data.get("abstained", False)),
+        "sources": _normalize_sources(data.get("sources")),
+        "fallback_used": bool(data.get("fallback_used", False)),
         "usage": data.get("usage") or {},
     }

@@ -20,7 +20,12 @@ except ImportError:  # pragma: no cover - optional when running without Neo4j dr
 
 from ai_api.Augmentation.inference_rules import apply_rules
 from ai_api.Augmentation.rule_metrics import merge_counters
-from ai_api.Augmentation.rules import apply_numeric_verification
+from ai_api.Augmentation.rules import (
+    ABSTENTION_MARKER,
+    apply_numeric_verification,
+    audit_source_citations,
+    strip_source_citations,
+)
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
 if load_dotenv is not None:
@@ -52,6 +57,22 @@ STOPWORDS = {
     "est", "sont", "une", "des", "les", "aux", "par", "sur", "que", "qui", "quoi",
     "peut", "doit", "combien", "comment", "what", "which", "when", "with", "from",
     "does", "the", "and", "for", "are", "is", "من", "في", "على", "ما", "هل",
+    # Generic clinical-question words. Without these, ``_resolve_entities``
+    # matches them as substrings of drug names (e.g. "sous" -> "… sous forme
+    # de …"), creates false ambiguities and makes R6 abstain on valid
+    # questions. Keep this list focused on words that are never drug names.
+    "sous", "forme", "type", "patient", "patiente", "sujet", "homme", "femme",
+    "nourrisson", "enfant", "adulte", "âgé", "âgée", "ans", "mois", "année",
+    "années", "semaine", "semaines", "jour", "jours", "pendant", "depuis",
+    "déjà", "veut", "prend", "prendre", "traité", "traitée", "traitement",
+    "demande", "répondre", "donner", "recevoir", "doit-on", "peut-on",
+    "est-il", "faut-il", "impose-t-il", "surveiller", "pourquoi", "risque",
+    "dose", "prise", "prises", "maximum", "minimum", "modéré",
+    "modérée", "intense", "sévère", "aigu", "aiguë", "chronique", "douleur",
+    "fièvre", "insuffisance", "rénale", "hépatique", "asthmatique",
+    "hypertendu", "hypertendue", "diabétique", "enceinte", "grossesse",
+    "allaitement", "poids", "âge", "précaution", "précautions", "effet",
+    "effets", "interaction", "interactions", "indication", "indications",
 }
 
 MAX_ENTITIES   = 10
@@ -267,11 +288,11 @@ ABSTENTION : {decision["abstained"]} ({decision["reason"] or "aucune"})
 INSTRUCTIONS :
 1. Réponds uniquement à partir des FAITS et des CHAÎNES MULTI-ÉTAPES ci-dessus. Zéro connaissance médicale externe.
 2. Préserve les conditions attachées à HAS_POSOLOGY / HAS_MAX_DOSE et le niveau de gravité des interactions.
-3. Pour chaque affirmation ou étape de raisonnement, cite [SOURCE: <source_doc>].
+3. Dans le champ `answer`, chaque phrase appuyée sur un fait doit se terminer par un marqueur `[SOURCE: <source_doc>]` reprenant exactement le champ `source_doc` du fait utilisé. N'invente jamais de source.
 4. Si un CONFLIT ou un CONFLIT DE CHAÎNES concerne la question, signale-le explicitement.
 5. Si ABSTENTION = true, refuse de répondre et explique pourquoi.
 6. Réponds en JSON strict, sans texte autour :
-   {{"answer": "...", "sources": ["..."], "abstained": false}}
+   {{"answer": "... [SOURCE: dossier/fichier.json]", "sources": ["..."], "abstained": false}}
 """
 
 
@@ -298,6 +319,56 @@ def _parse_llm_output(raw: str, abstained_fallback: bool) -> dict:
     return {"answer": raw, "sources": [], "abstained": abstained_fallback}
 
 
+
+
+def _sources_footer(sources: list[str]) -> str:
+    lines = "\n".join(f"- [SOURCE: {source}]" for source in sources)
+    return f"Sources utilisées :\n{lines}"
+
+
+def _enforce_citations(
+    answer: str,
+    sources: list[str],
+    abstained: bool,
+    *,
+    repaired: bool = False,
+) -> tuple[str, dict]:
+    """Guarantee a citation on every non-abstention answer.
+
+    - Abstentions keep no citation and carry an explicit marker.
+    - Invalid paths are removed; valid ones are kept.
+    - When no valid citation remains, a deterministic Sources block is appended
+      from the graph sources only. No path is ever invented.
+    """
+    text = (answer or "").strip()
+    if abstained:
+        text = strip_source_citations(text)
+        if ABSTENTION_MARKER not in text:
+            text = f"{text}\n\n{ABSTENTION_MARKER}".strip()
+        return text, {
+            "cited": False,
+            "citations": [],
+            "valid": [],
+            "invalid": [],
+            "citation_count": 0,
+            "repaired": False,
+        }
+
+    audit = audit_source_citations(text, sources)
+    invalid = list(audit["invalid"])
+    if invalid:
+        text = strip_source_citations(text, keep=audit["valid"])
+        repaired = True
+        audit = audit_source_citations(text, sources)
+    if not audit["cited"] and sources:
+        text = f"{text.rstrip()}\n\n{_sources_footer(sources)}".strip()
+        repaired = True
+        audit = audit_source_citations(text, sources)
+    audit["invalid"] = invalid + [
+        value for value in audit["invalid"] if value not in invalid
+    ]
+    audit["repaired"] = repaired
+    return text, audit
 
 
 async def ask_question(question: str) -> dict:
@@ -329,9 +400,53 @@ async def ask_question(question: str) -> dict:
 
         chains = decision.get("chains", [])
         chain_conflicts = decision.get("chain_conflicts", [])
+        sources = sorted({
+            *(
+                f.get("source_doc")
+                for f in decision["kept"]
+                if f.get("source_doc")
+            ),
+            *(
+                src
+                for c in chains
+                for src in c.get("sources", [])
+                if src
+            ),
+        })
 
         answer_text = parsed.get("answer", raw_answer)
+        raw_answer_text = answer_text
         abstained = decision["abstained"] or parsed.get("abstained", False)
+        citation_repaired = False
+
+        # One retry when the model ignored the citation instruction. If it still
+        # fails, the deterministic Sources block below provides a valid citation.
+        if not abstained and sources:
+            if not audit_source_citations(answer_text, sources)["cited"]:
+                retry_prompt = (
+                    prompt
+                    + "\n\nRAPPEL FINAL : la réponse doit contenir au moins un "
+                      "marqueur [SOURCE: <source_doc>] repris exactement des FAITS "
+                      "AUTORISÉS. N'invente aucun chemin."
+                )
+                try:
+                    retry_raw = _call_llm(retry_prompt)
+                    retry_parsed = _parse_llm_output(retry_raw, False)
+                    retry_answer = retry_parsed.get("answer", retry_raw)
+                    retry_abstained = bool(retry_parsed.get("abstained", False))
+                    if not retry_abstained and audit_source_citations(
+                        retry_answer, sources
+                    )["cited"]:
+                        answer_text = retry_answer
+                        citation_repaired = True
+                except Exception:
+                    # Keep the first answer; the Sources block will still cite it.
+                    citation_repaired = False
+
+        if not abstained and not sources:
+            abstained = True
+            decision["reason"] = decision.get("reason") or "no_sources_for_citation"
+
         evidence_items = list(decision["kept"]) + [
             hop for chain in chains for hop in chain.get("hops", [])
         ]
@@ -349,21 +464,12 @@ async def ask_question(question: str) -> dict:
             }
         )
         answer_text = numeric_verification["answer"]
-
-        sources = sorted({
-            *(
-                f.get("source_doc")
-                for f in decision["kept"]
-                if f.get("source_doc")
-            ),
-            *(
-                src
-                for c in chains
-                for src in c.get("sources", [])
-                if src
-            ),
-        })
-
+        answer_text, citation_audit = _enforce_citations(
+            answer_text,
+            sources,
+            abstained,
+            repaired=citation_repaired,
+        )
 
         graph_path = [
             [f["subject"], f["relation"], f["object"]]
@@ -372,6 +478,8 @@ async def ask_question(question: str) -> dict:
 
         return {
             "answer":               answer_text,
+            "raw_answer":           raw_answer_text,
+            "prompt":               prompt,
             "sources":              sources,
             "facts_used":           decision["kept"],
             "chains":               chains,
@@ -388,6 +496,7 @@ async def ask_question(question: str) -> dict:
             "conflicts":            decision["conflicts"],
             "chain_conflicts":      chain_conflicts,
             "numeric_verification": numeric_verification,
+            "citation_audit":       citation_audit,
             "abstained":            abstained,
             "reason":               decision["reason"],
             "entities_found":  entities,

@@ -9,6 +9,7 @@ from ai_api.Augmentation.rules import (
     PHARMEAZOR_SYSTEM_RULES,
     apply_numeric_verification,
     apply_rag_hit_rules,
+    audit_numeric_citations,
     build_rag_messages,
     build_system_prompt,
     detect_language,
@@ -180,6 +181,17 @@ class TestRAGRules(unittest.TestCase):
         messages = build_rag_messages("Quelle est la dose maximale ?", [secondary, official])
         self.assertIn("SOURCE AUTHORITY & CONFLICTS:", messages[1]["content"])
         self.assertIn("ANPP_RCP", messages[1]["content"])
+
+    def test_audit_numeric_citations_flags_out_of_range_indices(self):
+        audit = audit_numeric_citations("[Source 1] et [Source 4]", 3)
+        self.assertTrue(audit["cited"])
+        self.assertEqual(audit["valid"], ["1"])
+        self.assertEqual(audit["invalid"], ["4"])
+
+    def test_audit_numeric_citations_without_marker_is_not_cited(self):
+        audit = audit_numeric_citations("Aucune citation.", 3)
+        self.assertFalse(audit["cited"])
+        self.assertEqual(audit["citation_count"], 0)
 
 
 if __name__ == "__main__":

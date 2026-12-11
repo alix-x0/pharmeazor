@@ -367,6 +367,12 @@ async def rag_ask(request: RAGAskRequest) -> Dict[str, Any]:
             filter_brand=request.brand_filter,
         )
         rag_payload = rag_answer.to_dict()
+        from ai_api.Augmentation.rules import audit_numeric_citations
+
+        rag_payload["citation_audit"] = audit_numeric_citations(
+            rag_answer.answer,
+            len(rag_answer.hits),
+        )
         needs_fallback = rag_answer.abstained or len(rag_answer.hits) == 0
     except Exception as exc:
         logger.warning("RAG ask failed (%s); checking KG fallback", exc)

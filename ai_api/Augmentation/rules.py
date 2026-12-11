@@ -128,6 +128,73 @@ def is_abstention_response(answer: str) -> bool:
     return any(marker in normalized for marker in _ABSTENTION_MARKERS)
 
 
+SOURCE_CITATION_RE = re.compile(r"\[\s*SOURCE:\s*([^\]]+?)\s*\]", re.IGNORECASE)
+ABSTENTION_MARKER = "[ABSTENTION: insufficient evidence]"
+_CITATION_INDEX_RE = re.compile(r"\[Source\s+(\d+)\]", re.IGNORECASE)
+
+
+def _normalize_source_path(value: str) -> str:
+    return str(value or "").strip().replace("\\", "/").casefold()
+
+
+def _source_matches(citation: str, known_sources: Sequence[str]) -> bool:
+    """Return True when a cited path matches one of the sources actually used."""
+    cited = _normalize_source_path(citation)
+    if not cited:
+        return False
+    for source in known_sources:
+        known = _normalize_source_path(source)
+        if not known:
+            continue
+        if cited == known or cited.endswith("/" + known) or known.endswith("/" + cited):
+            return True
+    return False
+
+
+def audit_source_citations(answer: str, known_sources: Sequence[str]) -> Dict[str, Any]:
+    """Audit ``[SOURCE: dossier/file]`` markers against the evidence actually used."""
+    citations = [match.strip() for match in SOURCE_CITATION_RE.findall(answer or "")]
+    valid = [citation for citation in citations if _source_matches(citation, known_sources)]
+    invalid = [citation for citation in citations if not _source_matches(citation, known_sources)]
+    return {
+        "cited": bool(valid),
+        "citations": citations,
+        "valid": valid,
+        "invalid": invalid,
+        "citation_count": len(citations),
+    }
+
+
+def strip_source_citations(
+    answer: str,
+    keep: Optional[Sequence[str]] = None,
+) -> str:
+    """Remove ``[SOURCE: ...]`` markers, optionally keeping the valid ones."""
+
+    def _replace(match: re.Match[str]) -> str:
+        path = match.group(1).strip()
+        if keep is None:
+            return ""
+        return match.group(0) if _source_matches(path, keep) else ""
+
+    cleaned = SOURCE_CITATION_RE.sub(_replace, answer or "")
+    return re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+
+
+def audit_numeric_citations(answer: str, hit_count: int) -> Dict[str, Any]:
+    """Audit RAG ``[Source N]`` markers against the number of retrieved passages."""
+    indices = [int(value) for value in _CITATION_INDEX_RE.findall(answer or "")]
+    valid = [index for index in indices if 1 <= index <= hit_count]
+    invalid = [index for index in indices if not 1 <= index <= hit_count]
+    return {
+        "cited": bool(valid),
+        "citations": [str(index) for index in indices],
+        "valid": [str(index) for index in valid],
+        "invalid": [str(index) for index in invalid],
+        "citation_count": len(indices),
+    }
+
+
 def build_system_prompt(extra_rules: Optional[Sequence[str]] = None) -> str:
     """Build the full system prompt enforcing Pharmeazor's AI rules."""
     rules = list(PHARMEAZOR_SYSTEM_RULES)

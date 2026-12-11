@@ -34,6 +34,46 @@ Le détail des 10 références absentes et de leur monographe frère est dans [`
 | Chunk (Top-3, fusion sans agrégation document) | 45.9% (17/37) | 54.1% (20/37) | 51.4% (19/37) | 45.9% (17/37) |
 | MRR document | 0.365 | 0.383 | 0.405 | 0.460 |
 
+### Contrôle sur le sous-ensemble de 28 questions (retour du 05/12/2026)
+
+Le retour de l'enseignant citait les 28 questions « présentes dans
+`data/outputs_data` » : BM25 `60,7 %` (17/28), sémantique `71,4 %` (20/28),
+hybride `53,6 %` (15/28) et graphe `53,6 %` (15/28). Après correction de la
+fusion, **sur exactement le même sous-ensemble de 28 questions** :
+
+| Périmètre (28 questions) | BM25 | Sémantique (BGE-M3) | Hybride (RRF document) | Graphe Neo4j |
+| :--- | :---: | :---: | :---: | :---: |
+| Document (Top-3) | 60.7% (17/28) | 71.4% (20/28) | **78.6% (22/28)** | 60.7% (17/28) |
+| Ancienne mesure (avant correction) | 60.7% (17/28) | 71.4% (20/28) | 53.6% (15/28) | 53.6% (15/28) |
+| Écart | 0 | 0 | **+7 questions** | +2 questions* |
+
+\* Le graphe n'a **pas** été remesuré : la valeur `17/28` vient du retraitement
+du relevé Neo4j stocké du `2026-12-05T03:01:37`, avec la même logique de
+matching que le reste du tableau. Ce n'est pas une nouvelle capture live.
+
+**Questions réussies par la sémantique et ratées par l'hybride (28) :**
+
+| Question | Rang sémantique | Rang hybride | Cause |
+| :--- | :---: | :---: | :--- |
+| `N2-09` (spironolactone, HTA vs hyperaldostéronisme) | 3 | absent du Top-3 | La bonne référence est 3ᵉ côté sémantique ; `009_biogaran-25`, présent dans les deux listes, reçoit un score RRF supérieur et la devance. Aucun doublon ; pool de 12 candidats par liste. Analyse : `03` §3.3.1. |
+
+**Questions réussies par l'hybride et ratées par la sémantique (28) :**
+`N1-13`, `N2-10`, `TR-05` (toutes au rang 3 hybride, absentes du Top-3
+sémantique). Ces trois gains expliquent pourquoi l'hybride dépasse désormais la
+sémantique (`22` contre `20`), malgré la perte de `N2-09`.
+
+Le gain `15 → 22` sur les 28 vient de la correction de fusion (agrégation
+document, `k=5`, `dense:BM25 = 2:1`, pool de 12). Sur les 37 questions, le
+numérateur reste `22/37` : les 9 questions réintégrées sont ratées par les deux
+modes, seul le dénominateur change.
+
+**Ce que deviennent les 9 questions exclues :** `TR-04` est réintégrée après
+correction de son chemin de référence (fichier inexistant) ; les 8 autres
+(`N1-03`, `N1-04`, `N1-12`, `N3-06`, `N3-09`, `N3-11`, `TR-03`, `TR-08`) sont
+résolues via un monographe frère du même médicament. Le périmètre `résolu`
+contient donc `37/37` questions ; le sous-ensemble de 28 reste reporté comme
+**contrôle de non-régression** pour répondre au retour. Détail : `03` §4.4.
+
 ### Références strictement exactes (27 questions)
 
 | Granularité | BM25 | Sémantique (BGE-M3) | Hybride (RRF document) | Graphe Neo4j |
@@ -70,11 +110,12 @@ Le détail des 10 références absentes et de leur monographe frère est dans [`
 
 ## 3. Lecture
 
-- **Hybride document-level :** 59.5% (22/37) sur les 37 questions avec GT, contre 51.4% (19/37) pour la fusion au niveau chunk (sans agrégation document).
+- **Hybride document-level :** 59.5% (22/37) sur les 37 questions avec GT, contre 51.4% (19/37) pour la fusion au niveau chunk (sans agrégation document). Sur le sous-ensemble de 28 questions du retour, il passe de 53.6% (15/28) à **78.6% (22/28)**, au-dessus de la sémantique (71.4%).
 - **Sémantique :** 54.1% (20/37) ; **BM25 :** 45.9% (17/37).
 - **Graphe Neo4j :** 45.9% (17/37) en retrieval Cypher brut, sans règles R0–R7 (relevé du 2026-12-05T03:01:37).
 - **Avec la tolérance « monographe frère » :** l'hybride atteint 70.3% (26/37) et le graphe Neo4j 67.6% (25/37).
 - **MRR document :** BM25 `0.365`, sémantique `0.383`, hybride `0.405`, graphe `0.460`. Le Hit@3 seul masque les cas où la bonne référence n'arrive qu'en rang 2 ou 3.
+- **Sémantique juste / hybride faux :** une seule question (`N2-09`). La bonne référence est 3ᵉ côté sémantique, mais `009_biogaran-25` — présent dans les deux listes — la devance dans la fusion. Analyse détaillée : `03` §3.3.1. À l'inverse, l'hybride trouve `N1-13`, `N2-10` et `TR-05` que la sémantique rate.
 
 La colonne « Document, chemin exact » compare le chemin complet après résolution `dossier/fichier` → `dossier/sous-dossier/fichier`. Elle ne diffère de « Document (Top-3) » que lorsqu'un même nom de fichier existe dans plusieurs sous-dossiers de dosage : un fichier homonyme du mauvais dosage compte pour « Document » mais pas pour « chemin exact ». Les monographes frères (nom de fichier différent) sont refusés par les deux colonnes ; seul le périmètre « Résolu » les accepte, et `ground_truth_reconciliation.json` documente chaque substitution.
 

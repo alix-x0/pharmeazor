@@ -31,11 +31,13 @@ if "fastapi" not in sys.modules:
 from ai_api.Augmentation.ask_orchestrator import (
     _build_prompt,
     _call_llm,
+    _enforce_citations,
     _extract_keywords,
     _fetch_subgraph,
     _parse_llm_output,
     _resolve_entities,
 )
+from ai_api.Augmentation.rules import ABSTENTION_MARKER, audit_source_citations
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
 
 
@@ -168,6 +170,52 @@ class TestAskOrchestrator(unittest.TestCase):
         self.assertIn("CHAÎNES MULTI-ÉTAPES :", prompt)
         self.assertIn("CONFLITS DE CHAÎNES :", prompt)
         self.assertIn("DOLIPRANE -[CONTAINS_ACTIVE_INGREDIENT]-> PARACÉTAMOL", prompt)
+
+    def test_enforce_citations_appends_known_sources(self):
+        answer, audit = _enforce_citations("La dose est de 3 g/j.", ["a/b.json"], False)
+        self.assertIn("[SOURCE: a/b.json]", answer)
+        self.assertTrue(audit["cited"])
+        self.assertTrue(audit["repaired"])
+        self.assertEqual(audit["invalid"], [])
+
+    def test_enforce_citations_rejects_fabricated_path(self):
+        answer, audit = _enforce_citations(
+            "Dose 3 g/j [SOURCE: fake/missing.json].",
+            ["01_paracetamol/001_DOLIPRANE.json"],
+            False,
+        )
+        self.assertNotIn("fake/missing.json", answer)
+        self.assertIn("[SOURCE: 01_paracetamol/001_DOLIPRANE.json]", answer)
+        self.assertEqual(audit["invalid"], ["fake/missing.json"])
+        self.assertTrue(audit["repaired"])
+
+    def test_enforce_citations_keeps_valid_citation_without_repair(self):
+        answer, audit = _enforce_citations(
+            "Dose 3 g/j [SOURCE: 01_paracetamol/001_DOLIPRANE.json].",
+            ["01_paracetamol/001_DOLIPRANE.json"],
+            False,
+        )
+        self.assertEqual(answer, "Dose 3 g/j [SOURCE: 01_paracetamol/001_DOLIPRANE.json].")
+        self.assertFalse(audit["repaired"])
+        self.assertTrue(audit["cited"])
+
+    def test_enforce_citations_abstention_has_marker_and_no_citation(self):
+        answer, audit = _enforce_citations(
+            "Pas de données [SOURCE: 01_paracetamol/001_DOLIPRANE.json].",
+            ["01_paracetamol/001_DOLIPRANE.json"],
+            True,
+        )
+        self.assertNotIn("[SOURCE:", answer)
+        self.assertIn(ABSTENTION_MARKER, answer)
+        self.assertFalse(audit["cited"])
+
+    def test_audit_source_citations_matches_suffix_paths(self):
+        audit = audit_source_citations(
+            "[SOURCE: 001_DOLIPRANE.json]",
+            ["01_paracetamol/1_1/001_DOLIPRANE.json"],
+        )
+        self.assertTrue(audit["cited"])
+        self.assertEqual(audit["invalid"], [])
 
     def test_resolve_entities_prefers_exact_match_over_contains_variants(self):
         session = MagicMock()

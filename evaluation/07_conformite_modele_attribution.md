@@ -1,6 +1,6 @@
 # Conformité, Modèles & Attribution — Pharmeazor
 
-**Date :** 2026-12-09  
+**Date :** 2026-12-09 (corrections) · **mesure GraphRAG + règles :** 2026-12-11  
 **Périmètre :** backend RAG / Knowledge Graph, évaluation et données. Aucun changement frontend.
 
 ---
@@ -26,6 +26,50 @@
   par l'API Groq. Les prompts et réponses sont stockés pour audit.
 - **Pas de données patient réelles** : les questions `N3` sont des vignettes
   cliniques rédigées pour l'évaluation (âge, grossesse, traitement concomitant).
+
+### 1.2 Attribution par personne (rapport `01`)
+
+| Personne | Contribution | Preuve (commit) |
+| :--- | :--- | :--- |
+| **Ali Kheir Eddine Djeridi** (`alix-x0`) | Exécution et analyse du rapport `01_evaluation_4_modes_50_questions.md` sur les 50 questions, corrections de la revue, et mesure **GraphRAG + règles** du `06` (2026-12-11) | `17b944f` (version initiale), [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361) (corrections) |
+| **Amir Abada** (`am4iir`) | Banque de 50 questions, évaluation semaine 2, relevé live Neo4j vs LLM, règles et orchestrateur | `1f0230b`, `c2b09b6`, `a286e59`, `c1a2f59`, `355aee1` |
+
+Ali est l'auteur des deux versions de `01` dans git ; Amir n'a pas modifié ce
+fichier. La banque initiale est d'Amir ; Ali l'a corrigée pour TR-04.
+
+### 1.3 Dépôt et preuve
+
+- **Dépôt :** `https://github.com/alix-x0/pharmeazor` (branche `ali`).
+- **Lien vers une preuve :** `evaluation/03_preuves_et_problemes.md` au commit
+  [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)
+  — le dépôt ne doit pas être placé dans ce champ.
+- Champs prêts à recopier : [`00_soumission_conformite.md`](00_soumission_conformite.md).
+
+### 1.4 Outils d'IA — nom exact et usage
+
+| Outil | Nom exact | Fournisseur / exécution | Usage |
+| :--- | :--- | :--- | :--- |
+| Génération et juge | `openai/gpt-oss-120b` | Groq API (OpenAI-compatible) | Composant du système : LLM seul, RAG hybride, GraphRAG + règles, juge |
+| Embeddings denses | `BAAI/bge-m3` | Auto-hébergé (GPU CUDA) | Composant du système : retrieval sémantique |
+| Retrieval lexical | `bm25s` | Auto-hébergé (CPU) | Composant du système : BM25 |
+| Base vectorielle | Qdrant | Auto-hébergé (disque) | Composant du système |
+| Graphe | Neo4j AuraDB | Cloud Neo4j | Composant du système : GraphRAG |
+| Aide au code | *à compléter* | *à compléter* | Aide à l'écriture / relecture du code |
+
+> **Réserve honnête :** aucun outil d'aide au code n'est nommé dans le dépôt.
+> La dernière ligne doit être remplie par l'équipe avec le nom exact du
+> fournisseur ; elle ne doit pas être inventée.
+
+### 1.5 Décision de conformité
+
+```text
+Partiellement rempli.
+- Mesures 1 à 3 : OUI (chiffres, artefacts JSON, commit 6ec1f79).
+- Conformité : PARTIEL (Dépôt/preuve à recopier ; outils d'aide au code à lister).
+- Réserves : tuning in-sample ; GraphRAG + règles 5/12 vs RAG hybride 7/12 ;
+  R5 non déclenchée ; graphe 01/02 = relevé du 2026-12-05.
+```
+
 
 ---
 
@@ -80,7 +124,7 @@ n'a été collectée.
 | Limite | Impact | Statut |
 | :--- | :--- | :--- |
 | Vérification numérique globale | Une valeur absente des preuves (ex. l'âge du patient dans la question) bloque **toute** la réponse | Connu ; l'évaluation juge la réponse brute et compte le blocage séparément |
-| Graphe | Neo4j AuraDB uniquement | La colonne graphe de `01`/`02` est le relevé Neo4j du 2026-12-05 | Documenté dans `05` §4 |
+| Graphe | Neo4j AuraDB uniquement | La colonne graphe de `01`/`02` est le relevé Neo4j du 2026-12-05 ; la configuration GraphRAG + règles de `06` a été mesurée en live le 2026-12-11 | Documenté dans `05` §4 et `06` §0 |
 | Collisions de `chunk_id` | `216 / 33,770` chunks (0,64 %) partagent un ID et sont écrasés dans Qdrant | Corrigé pour les futurs builds (`source_path` dans l'ID) ; index actuel non reconstruit |
 | Thésaurus ANSM | Version officielle absente | Explicitement `not_recorded`, non inventée |
 | Hit@3 « strict » | Une référence source absente du corpus filtré ne peut pas être trouvée | Trois périmètres (`strict`, `any_exact`, `résolu`) reportés séparément |
@@ -105,8 +149,11 @@ python -m evaluation.scripts.reconcile_ground_truth
 # Provenance des dates de collecte
 python -m evaluation.scripts.backfill_collection_dates
 
-# Évaluation des réponses (12 questions × 2 configurations)
+# Évaluation des réponses (12 questions × 3 configurations)
 python -m evaluation.scripts.run_answer_evaluation
+
+# Ajouter / rafraîchir uniquement GraphRAG + règles (Neo4j joignable)
+python -m evaluation.scripts.run_answer_evaluation --configs graphrag_rules
 
 # Re-scorer les réponses stockées sans les régénérer
 python -m evaluation.scripts.run_answer_evaluation --rejudge
@@ -119,9 +166,13 @@ python -m unittest discover
 ```
 
 **Dernier passage des tests :** `104` tests, `OK`
-(`evaluation/results/unittest.log`). **État git :** modifications non commitées
-au moment de la rédaction ; les SHA cités dans `03` sont ceux du dernier commit
-de travail, pas d'un commit de clôture.
+(`evaluation/results/unittest.log`). **État git :** corrections de code, de
+données et d'évaluation incluses dans le commit
+[`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)
+(Ali Kheir Eddine Djeridi, branche `ali`) ; `17b944f` est le commit de base. Les
+sections 1.2 et 1.3 sont des précisions documentaires appuyées sur ce commit, et
+la mesure GraphRAG + règles du 2026-12-11 a été produite après lui (artefacts de
+résultats uniquement).
 
 **Environnement mesuré :** Python `3.14.3`, `torch 2.14.1+cu126`, CUDA disponible,
 `BAAI/bge-m3` en cache local, Qdrant en mode disque

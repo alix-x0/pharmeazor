@@ -34,6 +34,23 @@
       },
       "numeric_blocked": 7,
       "median_latency_s": 27.778
+    },
+    "graphrag_rules": {
+      "labels": {
+        "exact": 1,
+        "partial": 4,
+        "false": 5,
+        "abstention": 2
+      },
+      "exact_or_partial": 5,
+      "citation_answers": 8,
+      "judge_sources": {
+        "llm_judge": 12,
+        "heuristic": 0,
+        "missing": 0
+      },
+      "numeric_blocked": 5,
+      "median_latency_s": 33.993
     }
   },
   "rules": {
@@ -118,6 +135,75 @@
         "RAG_R2_conflicts": 1.0,
         "RAG_R3_abstain_no_authoritative_hit": 0.0,
         "NUMERIC_VERIFY": 1.0
+      }
+    },
+    "graphrag_rules": {
+      "total_requests": 12,
+      "triggered": {
+        "R0_flatten": 12,
+        "R1_dedupe": 10,
+        "R2_conflicts": 10,
+        "R3_chains": 10,
+        "R4_chain_conflicts": 1,
+        "R6_abstain_ambiguous_entity": 2,
+        "NUMERIC_VERIFY": 10
+      },
+      "counters": {
+        "R0_flatten": 12,
+        "R1_dedupe": 10,
+        "R2_conflicts": 10,
+        "R3_chains": 10,
+        "R4_chain_conflicts": 1,
+        "R5_abstain_no_entity": 0,
+        "R6_abstain_ambiguous_entity": 2,
+        "R7_abstain_no_facts": 0,
+        "RAG_R1_authority": 0,
+        "RAG_R2_conflicts": 0,
+        "RAG_R3_abstain_no_authoritative_hit": 0,
+        "NUMERIC_VERIFY": 10
+      },
+      "stats": {
+        "R0_flatten": {
+          "rows": 721,
+          "facts": 1046
+        },
+        "R1_dedupe": {
+          "kept": 607,
+          "dropped": 211
+        },
+        "R2_conflicts": {
+          "conflicts": 5
+        },
+        "R3_chains": {
+          "kept": 253,
+          "dropped": 73
+        },
+        "NUMERIC_VERIFY": {
+          "claims": 19,
+          "unverified": 7,
+          "blocked": 5
+        },
+        "R4_chain_conflicts": {
+          "conflicts": 1
+        },
+        "R6_abstain_ambiguous_entity": {
+          "facts_dropped": 228,
+          "ambiguous_entities": 17
+        }
+      },
+      "trigger_rate": {
+        "R0_flatten": 1.0,
+        "R1_dedupe": 0.8333,
+        "R2_conflicts": 0.8333,
+        "R3_chains": 0.8333,
+        "R4_chain_conflicts": 0.0833,
+        "R5_abstain_no_entity": 0.0,
+        "R6_abstain_ambiguous_entity": 0.1667,
+        "R7_abstain_no_facts": 0.0,
+        "RAG_R1_authority": 0.0,
+        "RAG_R2_conflicts": 0.0,
+        "RAG_R3_abstain_no_authoritative_hit": 0.0,
+        "NUMERIC_VERIFY": 0.8333
       }
     }
   }

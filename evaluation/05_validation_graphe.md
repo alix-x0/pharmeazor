@@ -123,4 +123,7 @@ Neo4j via `GraphStorage` ; aucune mesure de graphe n'est reconstruite hors ligne
 > Les `30` relations validées manuellement (section 2) proviennent de **Neo4j
 > AuraDB**. La base n'était pas joignable lors de la régénération
 > (`getaddrinfo failed`) : le relevé affiché est celui du 2026-12-05, pas une
-> nouvelle mesure. Toute réévaluation exige une instance accessible.
+> nouvelle mesure. AuraDB a été rebranchée le **2026-12-11** ; cette reconnexion
+> a servi à mesurer la configuration **GraphRAG + règles** de `06`, mais les
+> chiffres de `05` (relations, rejets, `21/30`) restent ceux du relevé du
+> 2026-12-05.

@@ -14,9 +14,10 @@ except ImportError:  # pragma: no cover - optional when python-dotenv is absent
     load_dotenv = None
 
 try:
-    from neo4j import GraphDatabase
+    from neo4j import GraphDatabase, READ_ACCESS
 except ImportError:  # pragma: no cover - optional when running without Neo4j driver
     GraphDatabase = None  # type: ignore[assignment]
+    READ_ACCESS = None  # type: ignore[assignment]
 
 from ai_api.Augmentation.inference_rules import (
     apply_rules,
@@ -105,6 +106,13 @@ def _open_driver():
     )
 
 
+def _open_read_session(driver):
+    kwargs: dict[str, Any] = {"database": os.environ.get("NEO4J_DATABASE", "neo4j")}
+    if READ_ACCESS is not None:
+        kwargs["default_access_mode"] = READ_ACCESS
+    return driver.session(**kwargs)
+
+
 def _extract_keywords(question: str) -> list[str]:
     tokens = re.findall(
         r"[^\W\d_][^\W\d_]*(?:-[^\W\d_][^\W\d_]*)*",
@@ -133,8 +141,10 @@ def _resolve_entities(driver, keywords: list[str]) -> list[dict]:
     LIMIT $limit
     """
 
-    with driver.session(database=os.environ.get("NEO4J_DATABASE", "neo4j")) as session:
-        rows = [dict(r) for r in session.run(query, terms=keywords, limit=MAX_ENTITIES)]
+    with _open_read_session(driver) as session:
+        rows = session.execute_read(
+            lambda tx: [dict(r) for r in tx.run(query, terms=keywords, limit=MAX_ENTITIES)]
+        )
 
     # Prefer exact name matches per keyword so e.g. "doliprane" does not
     # trigger R6_abstain by pulling every dosage/combination variant.
@@ -219,20 +229,23 @@ def _fetch_subgraph(driver, entity_ids: list[str]) -> tuple[list[dict], list[dic
         {hop_projection}
         """
 
-    with driver.session(database=os.environ.get("NEO4J_DATABASE", "neo4j")) as session:
-        rows = session.run(
+    def _run_queries(tx):
+        rows = tx.run(
             neighborhood_query,
             ids=entity_ids,
             rels=ALLOWED_RELATIONS,
             limit=MAX_SUBGRAPH,
         )
-        path_rows = session.run(
+        path_rows = tx.run(
             paths_query,
             ids=entity_ids,
             rels=ALLOWED_RELATIONS,
             path_limit=MAX_PATHS,
         )
         return [dict(r) for r in rows], [dict(r) for r in path_rows]
+
+    with _open_read_session(driver) as session:
+        return session.execute_read(_run_queries)
 
 
 

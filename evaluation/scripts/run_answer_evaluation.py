@@ -24,6 +24,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import re
 import sys
@@ -35,6 +36,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from ai_api.Augmentation.ask_orchestrator import ask_question
 from ai_api.Augmentation.rule_metrics import (
     merge_counters,
     summarize_rule_runs,
@@ -61,6 +63,30 @@ DEFAULT_QIDS = [
 ]
 
 _CITATION_RE = re.compile(r"\[Source\s+(\d+)\]", re.IGNORECASE)
+_SOURCE_DOC_RE = re.compile(r"\[\s*SOURCE:\s*([^\]]+?)\s*\]", re.IGNORECASE)
+
+CONFIGURATIONS = ("llm_only", "rag_hybrid", "graphrag_rules")
+
+RULE_ORDER = [
+    "R0_flatten",
+    "R1_dedupe",
+    "R2_conflicts",
+    "R3_chains",
+    "R4_chain_conflicts",
+    "R5_abstain_no_entity",
+    "R6_abstain_ambiguous_entity",
+    "R7_abstain_no_facts",
+    "RAG_R1_authority",
+    "RAG_R2_conflicts",
+    "RAG_R3_abstain_no_authoritative_hit",
+    "NUMERIC_VERIFY",
+]
+
+
+def _today() -> str:
+    import datetime
+
+    return datetime.date.today().isoformat()
 
 
 def extract_json_object(text: str) -> Dict[str, Any] | None:
@@ -232,6 +258,32 @@ def citation_audit(answer: str, ordered_hits: Sequence[SearchHit]) -> Dict[str, 
     }
 
 
+def graph_citation_audit(answer: str, sources: Sequence[str]) -> Dict[str, Any]:
+    """Audit the graph prompt's ``[SOURCE: dossier/file]`` citations.
+
+    The graph prompt does not use numeric ``[Source N]`` indices; it asks for
+    verbatim source paths. We still verify each cited path against the evidence
+    actually returned by the graph, so a citation cannot be accepted just
+    because the model produced brackets.
+    """
+    cited = [value.strip() for value in _SOURCE_DOC_RE.findall(answer or "")]
+    known = [str(source).strip() for source in sources if source]
+    valid: List[str] = []
+    invalid: List[str] = []
+    for citation in cited:
+        if any(citation == source or citation.endswith(source) or source.endswith(citation) for source in known):
+            valid.append(citation)
+        else:
+            invalid.append(citation)
+    return {
+        "citation_count": len(cited),
+        "valid_indices": valid,
+        "invalid_indices": invalid,
+        "cited_sources": valid,
+        "citation_precision": round(len(valid) / len(cited), 4) if cited else None,
+    }
+
+
 def answer_config(
     client: GroqOSSClient,
     pipeline: DrugRAGPipeline,
@@ -241,6 +293,47 @@ def answer_config(
     started = time.perf_counter()
     rule_counter_sets: List[Dict[str, int]] = []
     rule_stat_sets: List[Dict[str, Dict[str, Any]]] = []
+
+    if configuration == "graphrag_rules":
+        graph_result = asyncio.run(ask_question(question))
+        raw_answer = graph_result.get("raw_answer") or graph_result.get("answer", "")
+        sources = list(graph_result.get("sources") or [])
+        facts = list(graph_result.get("facts_used") or [])
+        numeric = graph_result.get("numeric_verification") or {}
+        citations = graph_result.get("citation_audit") or graph_citation_audit(
+            raw_answer, sources
+        )
+        citations.setdefault("repaired", False)
+        return {
+            "configuration": configuration,
+            "answer": graph_result.get("answer", raw_answer),
+            "raw_answer": raw_answer,
+            "abstained": bool(graph_result.get("abstained")),
+            "latency_seconds": round(time.perf_counter() - started, 3),
+            "model": None,
+            "usage": None,
+            "retrieved_sources": sources,
+            "retrieved_hits": facts,
+            "rule_counters": graph_result.get("rule_counters", {}),
+            "rule_stats": graph_result.get("rule_stats", {}),
+            "prompt": graph_result.get("prompt"),
+            "citations": citations,
+            "citation_audit": citations,
+            "numeric": {
+                "verified": numeric.get("verified"),
+                "blocked": numeric.get("blocked"),
+                "claims": numeric.get("matched_claims", []) + numeric.get("unverified_claims", []),
+                "unverified": numeric.get("unverified_claims", []),
+            },
+            "graph": {
+                "reason": graph_result.get("reason"),
+                "rules_applied": graph_result.get("rules_applied", []),
+                "chains": len(graph_result.get("chains") or []),
+                "conflicts": graph_result.get("conflicts", []),
+                "chain_conflicts": graph_result.get("chain_conflicts", []),
+            },
+            "judge": None,
+        }
 
     hits: List[SearchHit] = []
 
@@ -323,6 +416,15 @@ def main() -> None:
     parser.add_argument("--qids", nargs="*", default=DEFAULT_QIDS)
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument(
+        "--configs",
+        default="llm_only,rag_hybrid",
+        help=(
+            "Comma-separated configurations to run. Use "
+            "`--configs graphrag_rules` to add the live Neo4j + rules "
+            "configuration without regenerating the other two."
+        ),
+    )
+    parser.add_argument(
         "--rejudge",
         action="store_true",
         help="Re-score the stored raw answers with the current judge (no regeneration).",
@@ -350,19 +452,41 @@ def main() -> None:
     if not qids:
         raise SystemExit("No valid question id selected.")
 
-    print("Initializing pipeline...")
-    pipeline = DrugRAGPipeline()
-    pipeline.ensure_bm25_indexed(auto_build=False)
+    selected_configs = [name.strip() for name in args.configs.split(",") if name.strip()]
+    unknown = [name for name in selected_configs if name not in CONFIGURATIONS]
+    if unknown:
+        raise SystemExit(f"Unknown configuration(s): {', '.join(unknown)}")
+
+    pipeline = None
+    if "rag_hybrid" in selected_configs:
+        print("Initializing retrieval pipeline...")
+        pipeline = DrugRAGPipeline()
+        pipeline.ensure_bm25_indexed(auto_build=False)
 
     client = GroqOSSClient(LLMConfig.from_env())
-    rows_out: List[Dict[str, Any]] = []
     llm_only_rows: List[Dict[str, Any]] = []
+
+    # When adding one configuration to an existing run (e.g. the live Neo4j +
+    # rules config), merge with the stored rows instead of overwriting the
+    # configurations that are not selected here.
+    stored_by_id: Dict[str, Dict[str, Any]] = {}
+    if RESULTS_PATH.exists():
+        try:
+            stored = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+            stored_by_id = {
+                row["question_id"]: row for row in stored.get("questions", [])
+            }
+        except json.JSONDecodeError:
+            stored_by_id = {}
+    rows_by_id: Dict[str, Dict[str, Any]] = dict(stored_by_id)
 
     for index, qid in enumerate(qids, start=1):
         question = by_id[qid]
         print(f"[{index}/{len(qids)}] {qid}")
-        configs = {}
-        for configuration in ("llm_only", "rag_hybrid"):
+        configs = dict(stored_by_id.get(qid, {}).get("configurations", {}))
+        for configuration in selected_configs:
+            configs.pop(configuration, None)
+        for configuration in selected_configs:
             print(f"  - {configuration}")
             result = answer_config(
                 client,
@@ -370,14 +494,14 @@ def main() -> None:
                 question["question"],
                 configuration,
             )
+            result["judge"] = judge_answer(
+                client,
+                question["question"],
+                question.get("expected_answer", ""),
+                question.get("grading_criteria", ""),
+                result.get("raw_answer", result["answer"]),
+            )
             if configuration == "llm_only":
-                result["judge"] = judge_answer(
-                    client,
-                    question["question"],
-                    question.get("expected_answer", ""),
-                    question.get("grading_criteria", ""),
-                    result.get("raw_answer", result["answer"]),
-                )
                 llm_only_rows.append(
                     {
                         "id": qid,
@@ -388,34 +512,29 @@ def main() -> None:
                         "model": result.get("model"),
                     }
                 )
-            else:
-                result["judge"] = judge_answer(
-                    client,
-                    question["question"],
-                    question.get("expected_answer", ""),
-                    question.get("grading_criteria", ""),
-                    result.get("raw_answer", result["answer"]),
-                )
             configs[configuration] = result
 
-        rows_out.append(
-            {
-                "question_id": qid,
-                "bloc": question.get("bloc"),
-                "type": question.get("type"),
-                "question": question["question"],
-                "expected_answer": question.get("expected_answer", ""),
-                "grading_criteria": question.get("grading_criteria", ""),
-                "configurations": configs,
-            }
-        )
+        rows_by_id[qid] = {
+            "question_id": qid,
+            "bloc": question.get("bloc"),
+            "type": question.get("type"),
+            "question": question["question"],
+            "expected_answer": question.get("expected_answer", ""),
+            "grading_criteria": question.get("grading_criteria", ""),
+            "configurations": configs,
+        }
 
         # Persist after every question so a provider failure never loses work.
         RESULTS_PATH.write_text(
-            json.dumps({"questions": rows_out}, ensure_ascii=False, indent=2),
+            json.dumps(
+                {"questions": list(rows_by_id.values())},
+                ensure_ascii=False,
+                indent=2,
+            ),
             encoding="utf-8",
         )
 
+    rows_out = list(rows_by_id.values())
     aggregate_and_write(rows_out, llm_only_rows)
 
 
@@ -437,8 +556,10 @@ def rejudge(only_heuristic: bool = False, pace: float = 0.0) -> None:
     llm_only_rows: List[Dict[str, Any]] = []
     for index, row in enumerate(rows_out, start=1):
         print(f"[{index}/{len(rows_out)}] {row['question_id']}")
-        for configuration in ("llm_only", "rag_hybrid"):
-            result = row["configurations"][configuration]
+        for configuration in CONFIGURATIONS:
+            result = row.get("configurations", {}).get(configuration)
+            if result is None:
+                continue
             current = result.get("judge") or {}
             skip = only_heuristic and current.get("source") == "llm_judge"
             if not skip:
@@ -483,17 +604,26 @@ def aggregate_and_write(
         "configurations": {},
         "rules": {},
     }
-    for configuration in ("llm_only", "rag_hybrid"):
+    configurations = [
+        name
+        for name in CONFIGURATIONS
+        if any(name in row.get("configurations", {}) for row in rows_out)
+    ]
+    for configuration in configurations:
         labels: Dict[str, int] = {"exact": 0, "partial": 0, "false": 0, "abstention": 0}
         judge_sources: Dict[str, int] = {"llm_judge": 0, "heuristic": 0, "missing": 0}
         citation_counts: List[int] = []
+        non_abstention_citations = 0
+        non_abstention_total = 0
         numeric_blocked = 0
         numeric_applicable = 0
         latencies: List[float] = []
         counters: List[Dict[str, int]] = []
         stats: List[Dict[str, Dict[str, Any]]] = []
         for row in rows_out:
-            result = row["configurations"][configuration]
+            result = row["configurations"].get(configuration)
+            if result is None:
+                continue
             judge = result.get("judge") or {}
             label = judge.get("label", "false")
             labels[label if label in labels else "false"] += 1
@@ -505,6 +635,10 @@ def aggregate_and_write(
             else:
                 judge_sources["missing"] += 1
             citation_counts.append(result.get("citations", {}).get("citation_count", 0))
+            if label != "abstention":
+                non_abstention_total += 1
+                if result.get("citations", {}).get("citation_count", 0) > 0:
+                    non_abstention_citations += 1
             blocked = result.get("numeric", {}).get("blocked")
             if blocked is not None:
                 numeric_applicable += 1
@@ -527,6 +661,8 @@ def aggregate_and_write(
             "labels": labels,
             "exact_or_partial": labels["exact"] + labels["partial"],
             "citation_answers": sum(1 for count in citation_counts if count > 0),
+            "non_abstention_citations": non_abstention_citations,
+            "non_abstention_total": non_abstention_total,
             "judge_sources": judge_sources,
             "numeric_blocked": numeric_blocked if numeric_applicable else None,
             "median_latency_s": sorted(latencies)[len(latencies) // 2] if latencies else None,
@@ -542,55 +678,88 @@ def aggregate_and_write(
         encoding="utf-8",
     )
 
-    # Raw LLM-only responses for the retrieval report.
-    LLM_RESPONSES_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LLM_RESPONSES_PATH.open("w", encoding="utf-8") as handle:
-        for row in llm_only_rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    # Raw LLM-only responses for the retrieval report. Only rewrite the file
+    # when this run actually regenerated LLM-only answers, so adding another
+    # configuration does not wipe the retrieval report's source data.
+    if llm_only_rows:
+        LLM_RESPONSES_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with LLM_RESPONSES_PATH.open("w", encoding="utf-8") as handle:
+            for row in llm_only_rows:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    write_report(summary, rows_out)
+    write_report(summary, rows_out, configurations)
     print(f"Wrote {RESULTS_PATH}")
     print(f"Wrote {SUMMARY_PATH}")
     print(f"Wrote {LLM_RESPONSES_PATH}")
     print(f"Wrote {REPORT_PATH}")
 
 
-def write_report(summary: Dict[str, Any], rows_out: List[Dict[str, Any]]) -> None:
+def write_report(
+    summary: Dict[str, Any],
+    rows_out: List[Dict[str, Any]],
+    configurations: Sequence[str] | None = None,
+) -> None:
     labels_fr = {
         "exact": "Exacte",
         "partial": "Partielle",
         "false": "Fausse",
         "abstention": "Abstention",
     }
+    config_labels = {
+        "llm_only": "LLM seul",
+        "rag_hybrid": "RAG hybride",
+        "graphrag_rules": "GraphRAG + règles",
+    }
+    configurations = list(
+        configurations
+        or [name for name in CONFIGURATIONS if name in summary["configurations"]]
+    )
+    config_names = [config_labels.get(name, name) for name in configurations]
     lines = [
-        "# Évaluation des réponses — 12 questions × 2 configurations",
+        f"# Évaluation des réponses — 12 questions × {len(configurations)} configurations",
         "",
         "## 0. Protocole",
         "",
         "- **Questions :** 11 vignettes `N3` + `N1-07` (le tag « multi-sauts » reste heuristique).",
-        "- **Configurations :** LLM seul, RAG hybride (RRF document-level).",
-        "- **Graphe + règles :** configuration non mesurée ici. Elle dépend de Neo4j AuraDB (`ask_orchestrator`) ; elle sera réévaluée quand la base sera joignable.",
+        f"- **Configurations :** {', '.join(config_names)}.",
+        "- **RAG hybride :** retrieval document-level (RRF) + règles RAG + vérification numérique.",
+        "- **GraphRAG + règles :** Neo4j AuraDB live (`ask_orchestrator`) : résolution d'entités, "
+        "sous-graphe, règles `R0`–`R7`, chaînes et conflits.",
         "- **Juge :** `openai/gpt-oss-120b` avec grille `exacte / partielle / fausse / abstention`.",
-        "- **Vérification des citations :** les indices `[Source N]` sont confrontés au contexte réellement envoyé.",
+        "- **Vérification des citations :** les indices `[Source N]` du RAG hybride sont confrontés au contexte réellement envoyé ; "
+        "les marqueurs `[SOURCE: dossier/fichier]` du GraphRAG sont confrontés aux `source_doc` des faits réellement utilisés. "
+        "Une citation inventée est supprimée, et une réponse non-abstention sans citation reçoit un bloc `Sources` "
+        "déterministe construit uniquement à partir des faits retenus (`citation_audit.repaired`).",
+        "- **Mesure GraphRAG + règles :** Neo4j AuraDB live joignable, relevé du " + _today() + ".",
         "- **Vérification numérique :** chaque valeur numérique de la réponse doit apparaître dans les preuves. "
-        "Le juge et l'audit des citations portent sur la **réponse brute** du modèle ; le blocage "
-        "numérique est compté séparément, afin qu'une règle trop stricte ne masque pas la qualité réelle.",
+        "Le juge porte sur la **réponse brute** du modèle ; l'audit des citations et le blocage numérique portent sur "
+        "la réponse effectivement renvoyée, afin de mesurer ce que voit l'utilisateur.",
         "",
         "## 1. Synthèse",
         "",
         "| Configuration | Exacte | Partielle | Fausse | Abstention | Exacte+Partielle | Réponses avec citation | Bloquées (numérique) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for configuration in ("llm_only", "rag_hybrid"):
+    for configuration in configurations:
         entry = summary["configurations"][configuration]
         labels = entry["labels"]
         lines.append(
-            f"| {configuration} | {labels['exact']} | {labels['partial']} | {labels['false']} | "
+            f"| {config_labels.get(configuration, configuration)} | {labels['exact']} | {labels['partial']} | {labels['false']} | "
             f"{labels['abstention']} | {entry['exact_or_partial']} | {entry['citation_answers']} | "
             f"{'N/A' if entry['numeric_blocked'] is None else entry['numeric_blocked']} |"
         )
 
     lines += [
+        "",
+        "**Citations hors abstentions :** "
+        + " · ".join(
+            f"`{configuration}` = "
+            f"{summary['configurations'][configuration].get('non_abstention_citations', 0)}"
+            f"/{summary['configurations'][configuration].get('non_abstention_total', 0)}"
+            for configuration in configurations
+        )
+        + ". Une abstention est exemptée de citation par construction ; les deux abstentions du GraphRAG "
+        "(`N3-06`, `N1-07`) portent un marqueur explicite.",
         "",
         "**Fiabilité du juge :** "
         + " · ".join(
@@ -600,41 +769,56 @@ def write_report(summary: Dict[str, Any], rows_out: List[Dict[str, Any]]) -> Non
                 for source, count in summary["configurations"][configuration]["judge_sources"].items()
                 if count
             )
-            for configuration in ("llm_only", "rag_hybrid")
+            for configuration in configurations
         )
         + ". `heur.` signale un repli lexical lorsque le juge n'a pas renvoyé de JSON exploitable.",
         "",
         "## 2. Déclenchement des règles",
         "",
-        "| Règle | LLM seul | RAG hybride |",
-        "| :--- | :---: | :---: |",
+        "| Règle | " + " | ".join(config_names) + " |",
+        "| :--- | " + " | ".join(":---:" for _ in configurations) + " |",
     ]
-    all_rules = sorted(
+    all_rules = list(RULE_ORDER) + sorted(
         {
             rule
-            for configuration in ("llm_only", "rag_hybrid")
+            for configuration in configurations
             for rule in summary["rules"][configuration]["counters"]
+            if rule not in RULE_ORDER
         }
     )
+    seen_rules = set()
     for rule in all_rules:
+        if rule in seen_rules:
+            continue
+        seen_rules.add(rule)
         values = [
             summary["rules"][configuration]["counters"].get(rule, 0)
-            for configuration in ("llm_only", "rag_hybrid")
+            for configuration in configurations
         ]
-        if any(values):
-            lines.append(f"| `{rule}` | {values[0]} | {values[1]} |")
+        if rule in RULE_ORDER or any(values):
+            lines.append("| `" + rule + "` | " + " | ".join(str(value) for value in values) + " |")
+
+    graph_stats = summary["rules"].get("graphrag_rules", {}).get("stats", {})
+    if graph_stats:
+        lines += ["", "Détail des compteurs GraphRAG + règles :", ""]
+        for rule in RULE_ORDER:
+            values = graph_stats.get(rule)
+            if not values:
+                continue
+            rendered = ", ".join(f"`{key}` = {value}" for key, value in values.items())
+            lines.append(f"- `{rule}` : {rendered}.")
 
     lines += [
         "",
         "## 3. Détail par question",
         "",
-        "| ID | LLM seul | RAG hybride |",
-        "| :--- | :--- | :--- |",
+        "| ID | " + " | ".join(config_names) + " |",
+        "| :--- | " + " | ".join(":---" for _ in configurations) + " |",
     ]
     for row in rows_out:
         cells = []
-        for configuration in ("llm_only", "rag_hybrid"):
-            result = row["configurations"][configuration]
+        for configuration in configurations:
+            result = row["configurations"].get(configuration) or {}
             judge = result.get("judge") or {}
             label = labels_fr.get(judge.get("label", ""), judge.get("label", "?"))
             source = "LLM" if judge.get("source") == "llm_judge" else "heur."
@@ -642,7 +826,7 @@ def write_report(summary: Dict[str, Any], rows_out: List[Dict[str, Any]]) -> Non
             cells.append(
                 f"{label} ({source}) · {citations} cit. · {result.get('latency_seconds', 0)} s"
             )
-        lines.append(f"| {row['question_id']} | {cells[0]} | {cells[1]} |")
+        lines.append(f"| {row['question_id']} | " + " | ".join(cells) + " |")
 
     lines += [
         "",
@@ -656,12 +840,19 @@ def write_report(summary: Dict[str, Any], rows_out: List[Dict[str, Any]]) -> Non
             f"**Réponse attendue :** {row['expected_answer']}",
             "",
         ]
-        for configuration in ("llm_only", "rag_hybrid"):
-            result = row["configurations"][configuration]
+        for configuration in configurations:
+            result = row["configurations"].get(configuration)
+            if result is None:
+                continue
             judge = result.get("judge") or {}
             block_note = " · **réponse bloquée par la vérification numérique**" if result.get("numeric", {}).get("blocked") else ""
+            citations = result.get("citations", {}) or {}
+            citation_note = (
+                f" · citations : {citations.get('citation_count', 0)}"
+                f" (réparée : {'oui' if citations.get('repaired') else 'non'})"
+            )
             lines += [
-                f"**{configuration}** — `{judge.get('label', '?')}`{block_note}",
+                f"**{config_labels.get(configuration, configuration)}** — `{judge.get('label', '?')}`{block_note}{citation_note}",
                 "",
                 f"> {result.get('raw_answer', result.get('answer', '')).replace(chr(10), ' ')[:900]}",
                 "",

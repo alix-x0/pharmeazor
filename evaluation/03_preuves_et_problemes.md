@@ -1,11 +1,20 @@
 # Pharmeazor — Preuves, problèmes et corrections
 
-**Révision :** 2026-12-09
+**Révision :** 2026-12-09 (corrections) · **mesure GraphRAG + règles :** 2026-12-11
 
-- **Branche :** `ali` — dernier commit de base `17b944f` ; les corrections de cette
-  révision sont **non commitées** au moment de la rédaction.
+- **Branche :** `ali`.
+- **Commit de clôture des corrections :** [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)
+  — *fixed the issues in (a corriger)*, Ali Kheir Eddine Djeridi (`alix-x0`), 2026-12-09 19:34.
+  **Toutes les corrections 1 à 13 décrites dans ce document sont dans ce commit** ;
+  `git show --stat 6ec1f79` en donne la liste de fichiers. La mesure
+  GraphRAG + règles du 2026-12-11 s'appuie sur ce code et n'ajoute que des
+  artefacts de résultats.
 - **Périmètre :** backend RAG / Knowledge Graph, évaluation et données.
   **Aucun changement frontend.**
+- **Semaine 5 — citations :** code et tests dans `ab95dda` (audit
+  `[SOURCE: …]`, suppression des chemins invalides, bloc `Sources`
+  déterministe, marqueur d'abstention) ; mesure, rapports et PR dans
+  [#25](https://github.com/alix-x0/pharmeazor/pull/25) (`530178f`).
 - **Échéance initiale :** vendredi 04/12/2026.
 
 > [!IMPORTANT]
@@ -15,8 +24,10 @@
 > livrables détaillés.
 >
 > **Un seul graphe est utilisé : Neo4j AuraDB.** La colonne graphe de `01`/`02`
-> vient du relevé live Neo4j du **2026-12-05**, car la base n'était pas joignable
-> lors de la régénération (`getaddrinfo failed`).
+> vient du relevé live Neo4j du **2026-12-05** ; la base n'était pas joignable
+> lors de la régénération du 2026-12-09 (`getaddrinfo failed`) et l'est redevenue
+> le 2026-12-11 (même instance), ce qui a permis de mesurer la configuration
+> **GraphRAG + règles** de `06`.
 
 ---
 
@@ -30,7 +41,7 @@
 | **Preuves & corrections** | ce fichier | Diagnostic, correctifs, chiffres, périmètres GT, limites |
 | **Évaluation Live Neo4j vs. LLM seul** | [`04_live_neo4j_vs_llm.md`](04_live_neo4j_vs_llm.md) | **Relevé historique** : Neo4j AuraDB n'était plus joignable le 2026-12-09 ; chiffres du 2026-12-05 conservés |
 | **Validation du graphe** | [`05_validation_graphe.md`](05_validation_graphe.md) | Statistiques Neo4j, validation manuelle de 30 relations |
-| **Évaluation des réponses (12 × 2)** | [`06_evaluation_reponses.md`](06_evaluation_reponses.md) | Exactitude, citations et vérification numérique |
+| **Évaluation des réponses (12 × 3)** | [`06_evaluation_reponses.md`](06_evaluation_reponses.md) | Exactitude, citations et vérification numérique pour LLM seul, RAG hybride et GraphRAG + règles |
 | **Conformité, modèles & attribution** | [`07_conformite_modele_attribution.md`](07_conformite_modele_attribution.md) | Modèles, licences, dates de collecte, Thésaurus, traçabilité |
 | **Artefacts bruts** | [`results/`](results/) | JSON de retrieval, réconciliation GT, tuning, réponses, compteurs de règles, log des tests |
 
@@ -41,18 +52,32 @@
 | # | Problème soulevé | Diagnostic | Correctif | Preuve |
 | :-: | :--- | :--- | :--- | :--- |
 | 1 | L'hybride RRF est **sous** le dense et BM25 | `k=60`, 9 candidats, pas de déduplication document : être présent dans les deux listes dominait le rang 1 d'une seule liste ; 18/37 questions avaient des doublons dans le Top-3 | Fusion **document-level** `(dossier, file_name)`, dédoublonnage par liste, `k=5`, poids dense:BM25 `2:1`, `candidate_multiplier=4` | `rrf_fusion.py`, `retriever.py`, `fusion_tuning.json`, `01` §2 |
-| 2 | Seul le retrieval est mesuré ; les réponses générées ne sont pas notées | L'ancien script s'arrêtait à `pipeline.search` | Script `run_answer_evaluation.py` : 12 questions × 2 configurations, juge `exacte / partielle / fausse / abstention`, audit des citations et du numérique | `06`, `answer_evaluation.json` |
+| 2 | Seul le retrieval est mesuré ; les réponses générées ne sont pas notées | L'ancien script s'arrêtait à `pipeline.search` | Script `run_answer_evaluation.py` : 12 questions × 3 configurations (LLM seul, RAG hybride, GraphRAG + règles), juge `exacte / partielle / fausse / abstention`, audit des citations et du numérique | `06`, `answer_evaluation.json` |
 | 3 | Les citations du LLM seul sont **codées à 0** | `"citations": 0` était une constante, pas une mesure | Les `[Source N]` sont comptés dans le texte réel ; les réponses brutes sont persistées | `LLM_responses/raw_responses.jsonl`, `01` §4 |
-| 4 | « GraphRAG + règles R0–R6 » ne correspond pas à ce qui est mesuré | L'évaluation ne mesurait pas la base Neo4j et les règles vivent dans `ask_orchestrator` | `01`/`02` utilisent désormais **Neo4j AuraDB uniquement**, en retrieval Cypher brut ; les règles ne sont pas incluses dans cette colonne | `01` §0, `02` §0, `06` §0 |
+| 4 | « GraphRAG + règles R0–R6 » ne correspond pas à ce qui est mesuré | L'évaluation ne mesurait pas la base Neo4j et les règles vivent dans `ask_orchestrator` | `01`/`02` gardent la colonne **Neo4j brut** (retrieval Cypher, sans règles) ; la configuration **GraphRAG + règles** est mesurée séparément dans `06` (12 questions, `2026-12-11`) | `01` §0, `02` §0, `06` §0 et §2 |
 | 5 | Les 9 questions « exclues » ne sont pas expliquées | Le GT mélange chemin exact et monographe frère ; une référence (TR-04) pointait vers un fichier inexistant | Trois périmètres (`strict`, `any_exact`, `résolu`), JSON de réconciliation par question, correction documentée de TR-04 | `ground_truth_reconciliation.json`, §4 ci-dessous |
 | 6 | Les règles et le graphe ne sont pas quantifiés | Les règles ne renvoyaient qu'une liste de texte, non agrégeable | Compteurs `R0`–`R7`, `RAG_R1`–`RAG_R3`, `NUMERIC_VERIFY` + statistiques par requête | `rule_metrics.py`, `06` §2 |
 | 7 | Métadonnées de conformité incomplètes | `collection_date` absente des JSON, version du Thésaurus inconnue, IDs de modèles non explicites | Manifeste `_COLLECTION_DATES.json`, script de provenance, `not_recorded` explicite, IDs et licences dans `07` | `corpus_provenance.json`, `07` |
 | 8 | Le juge LLM tronquait son propre JSON | `max_tokens=300` + regex gloutonne `\{.*\}` → repli heuristique sur 9/12 réponses longues | Extraction du premier objet JSON équilibré, `max_tokens=600`, 2 tentatives, mode `--rejudge` | `run_answer_evaluation.py`, `06` §1 |
-| 9 | Le graphe de l'évaluation n'était pas Neo4j | Un graphe hors-ligne distinct était utilisé pour contourner l'indisponibilité d'AuraDB | **Supprimé** ; `01`/`02` utilisent uniquement le relevé Neo4j du 2026-12-05 ; l'ingestion écrit directement dans Neo4j via `GraphStorage` | `git status`, `05` §4 |
+| 9 | Le graphe de l'évaluation n'était pas Neo4j | Un graphe hors-ligne distinct était utilisé pour contourner l'indisponibilité d'AuraDB | **Supprimé** ; `01`/`02` utilisent uniquement le relevé Neo4j du 2026-12-05 ; l'ingestion écrit directement dans Neo4j via `GraphStorage` | `git show 6ec1f79`, `05` §4 |
 | 10 | La table « Résolu » de `01` et la ligne de synthèse de `02` utilisaient les chemins attendus au lieu des chemins résolus | `resolved_gt["document"]` vs `resolved_gt["resolved"]` | `_metric_table(..., resolved_view=True)` et `02` utilisent les tableaux `resolved` | rapports régénérés |
 | 11 | `NUMERIC_VERIFY.blocked` valait `0` même quand la réponse était bloquée | `rule_stats` initialisé avant la branche de blocage | `apply_numeric_verification` positionne `blocked = 1` ; `aggregate_and_write` normalise les anciens runs | `06` §1 |
 | 12 | `02` annonçait « 11 vignettes N3 + 1 question N1 » pour le sous-ensemble multi-sauts | Phrase codée en dur alors que 10 questions seulement portent le tag | Comptage dérivé de `mh_gt_rows` (10 vignettes N3) | `02` §2 |
 | 13 | `02` disait encore « règles R0–R6 » | Libellé obsolète | `R0–R7` | `02` §0 |
+
+> [!NOTE]
+> **Attribution et preuve de commit.** Les corrections 1 à 13 ont été réalisées
+> par **Ali Kheir Eddine Djeridi (`alix-x0`)** et sont regroupées dans le commit
+> [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)
+> (*fixed the issues in (a corriger)*, 2026-12-09). Cette référence est la preuve
+> unique à citer pour l'état corrigé ; les artefacts JSON listés dans la colonne
+> « Preuve » restent la source des chiffres.
+>
+> **Mesure GraphRAG + règles (2026-12-11).** La base AuraDB étant redevenue
+> joignable, la 3ᵉ configuration de `06` a été exécutée *après* ce commit. Ses
+> chiffres sont produits par le code de `6ec1f79` et stockés dans
+> `results/answer_evaluation.json` ; ils ne figurent donc pas dans le diff de
+> `6ec1f79`.
 
 ---
 
@@ -69,7 +94,9 @@
   `candidate_multiplier=4` (pool `3×4`), puis Top-3 de documents uniques.
 - **Graphe :** **Neo4j AuraDB** (`15,287` nœuds / `111,145` relations),
   requêtes Cypher brutes, `max_facts=3`, **sans règles**.
-  Relevé du `2026-12-05` ; AuraDB était injoignable le `2026-12-09`.
+  Relevé du `2026-12-05` ; AuraDB était injoignable le `2026-12-09`, puis de
+  nouveau joignable le `2026-12-11` (vérifié : `15,287` nœuds / `111,145`
+  relations), ce qui a permis la mesure **GraphRAG + règles** de `06`.
 
 ### 3.2 Hit@3 par périmètre de ground truth
 
@@ -113,6 +140,21 @@ même Hit@3. Les 15 échecs restants sont listés dans
 > celles utilisées pour le score final. Il n'y a pas de split train/test. Le
 > gain `19 → 22` est réel sur ce jeu, mais peut être optimiste. Une validation
 > sur un jeu tenu à l'écart reste à faire.
+
+#### 3.3.1 Cas « sémantique juste, hybride faux »
+
+Une **seule** question est dans ce cas, aux deux granularités (chunk et
+document) : **N2-09** (posologies de la spironolactone dans l'HTA et
+l'hyperaldostéronisme primaire).
+
+| Question | Sémantique, Top-3 | Hybride, Top-3 | Cause |
+| :--- | :--- | :--- | :--- |
+| **N2-09** | `003_zentiva-75` ; `003_tablet-film-coated` ; **`001_tablet-film-coated` (GT, rang 3)** | `003_zentiva-75` ; `009_biogaran-25` ; `003_tablet-film-coated` | BM25 place trois génériques 25 mg aux rangs 1–3 (même texte d'indication) ; `009_biogaran-25`, présent dans les deux listes, reçoit un score RRF supérieur à la bonne référence, qui n'était que 3ᵉ côté sémantique. `k=5` et `dense:bm25=2:1` réduisent cet effet d'intersection sans l'annuler. Aucun doublon ; pool de 12 candidats par liste. |
+
+Dans l'autre sens, l'hybride document-level trouve **3** questions que la
+sémantique rate (`N1-13`, `N2-10`, `TR-05`) ; c'est ce qui explique son gain
+final (`22/37` contre `20/37`). Au niveau chunk, l'hybride n'a **aucune**
+question gagnée sur la sémantique : il perd N2-09 et reste à `19/37`.
 
 ### 3.4 Sous-ensemble multi-sauts (heuristique)
 
@@ -176,6 +218,26 @@ retrieval : TR-04 reste un échec pour l'hybride (`02` §3). Elle explique le
 passage de `26` à `27` questions strictement exactes et de `28` à `29`
 questions avec au moins une référence exacte.
 
+### 4.4 Que deviennent les « 9 questions exclues » ?
+
+La version précédente évaluait un sous-ensemble de **28** questions
+« présentes dans `outputs_data` », soit **9 de moins** que les 37 questions
+dotées d'un GT. Ces 9 questions ne sont plus écartées :
+
+- **TR-04** est réintégrée par la correction de son chemin erroné (§4.3) ;
+- les **8 autres** restent sans référence exacte, mais sont résolues via un
+  monographe frère du même médicament ;
+- le périmètre **`résolu`** les réintègre toutes (`37/37`) ;
+- le périmètre **`any_exact`** en conserve `29/37` ;
+- le périmètre **`strict`** en garde `27/37` ;
+- les références absentes restent listées une par une (§4.2), elles ne sont pas
+  supprimées du dénominateur.
+
+Les **13 autres questions** n'ont pas de GT (`8` `HS`, `4` `N1`, `1` `N3`) :
+elles restent `N/A` et ne sont **pas** comptées dans les Hit@3. Aucune question
+n'est donc silencieusement exclue : le score principal est calculé sur `37`,
+pas sur `28` ; les deux autres périmètres sont donnés à côté.
+
 ---
 
 ## 5. Graphe : Neo4j AuraDB uniquement
@@ -187,7 +249,9 @@ questions avec au moins une référence exacte.
 >
 > La base n'était pas joignable le 2026-12-09 (`getaddrinfo failed`). Les
 > chiffres de `01`, `02`, `04` et `05` sont le **relevé du 2026-12-05**, pas une
-> mesure du jour.
+> mesure du jour. AuraDB a été rebranchée le **2026-12-11** : seule la
+> configuration **GraphRAG + règles** de `06` a été remesurée en live ; les
+> colonnes graphe de `01`/`02` restent le relevé stocké.
 
 ### 5.1 Validation manuelle Neo4j (30 relations)
 
@@ -228,14 +292,16 @@ Source : [`results/neo4j_graph_stats.json`](results/neo4j_graph_stats.json) et
 
 - **12 questions :** 11 vignettes `N3` + `N1-07` (le tag multi-sauts reste
   heuristique).
-- **2 configurations :** LLM seul, RAG hybride (RRF document-level).
-- **Graphe + règles :** configuration **non mesurée** ici. Elle dépend de Neo4j
-  AuraDB (`ask_orchestrator`) ; elle sera réévaluée quand la base sera
-  joignable.
+- **3 configurations :** LLM seul, RAG hybride (RRF document-level), et
+  **GraphRAG + règles** (Neo4j AuraDB live via `ask_orchestrator`).
+- **GraphRAG + règles :** résolution d'entités, sous-graphe, règles `R0`–`R7`,
+  chaînes multi-sauts et conflits, puis génération contrainte aux faits gardés.
+  Mesure du `2026-12-11`, base joignable.
 - **Juge :** `openai/gpt-oss-120b`, grille `exacte / partielle / fausse /
   abstention`.
-- **Citations :** chaque `[Source N]` est confronté au contexte réellement
-  envoyé au modèle.
+- **Citations :** chaque `[Source N]` du RAG hybride est confronté au contexte
+  réellement envoyé au modèle ; chaque `[SOURCE: dossier/fichier]` du GraphRAG
+  est confronté aux `source_doc` des faits réellement utilisés.
 - **Numérique :** chaque valeur de la réponse doit apparaître dans les preuves.
   Le juge et l'audit portent sur la **réponse brute** ; le blocage numérique est
   compté séparément pour qu'une règle trop stricte ne masque pas la qualité
@@ -247,6 +313,13 @@ Source : [`results/neo4j_graph_stats.json`](results/neo4j_graph_stats.json) et
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `llm_only` | 5 | 7 | 0 | 0 | 12 | 0/12 | N/A | 8.2 s |
 | `rag_hybrid` | 5 | 2 | 2 | 3 | 7 | 12/12 | 7/12 | 27.8 s |
+| `graphrag_rules` | 1 | 4 | 5 | 2 | 5 | 10/12 | 6/12 | 35.7 s |
+
+Le GraphRAG + règles est donc **en retrait** sur ces 12 vignettes : il retrouve
+`N3-07` (warfarine + métronidazole) exactement et `N3-01`, `N3-04`, `N3-08`,
+`N3-10` partiellement, mais échoue sur `N3-02`, `N3-03`, `N3-05`, `N3-09` et
+`N3-11`. Deux abstentions (`N3-06`, `N1-07`) sont des abstentions **explicites**
+dues au manque de faits autorisés, pas des réponses fausses.
 
 ### 6.3 Fiabilité du juge
 
@@ -254,18 +327,33 @@ Source : [`results/neo4j_graph_stats.json`](results/neo4j_graph_stats.json) et
 | :--- | :---: | :---: |
 | `llm_only` | 5/12 | 7/12 |
 | `rag_hybrid` | 6/12 | 6/12 |
+| `graphrag_rules` | 12/12 | 0/12 |
 
 Un repli heuristique signifie que le juge n'a pas renvoyé de JSON exploitable (limite de débit Groq ou sortie non parsable). Il est compté séparément : ce n'est ni un accord inter-juges ni une validation clinique.
 
 ### 6.4 Déclenchement des règles
 
-| Règle | LLM seul | RAG hybride |
-| :--- | :---: | :---: |
-| `NUMERIC_VERIFY` | 0 | 12 |
-| `RAG_R1_authority` | 0 | 12 |
-| `RAG_R2_conflicts` | 0 | 12 |
+| Règle | LLM seul | RAG hybride | GraphRAG + règles |
+| :--- | :---: | :---: | :---: |
+| `R0_flatten` | 0 | 0 | 12 |
+| `R1_dedupe` | 0 | 0 | 10 |
+| `R2_conflicts` | 0 | 0 | 10 |
+| `R3_chains` | 0 | 0 | 10 |
+| `R4_chain_conflicts` | 0 | 0 | 1 |
+| `R5_abstain_no_entity` | 0 | 0 | 0 |
+| `R6_abstain_ambiguous_entity` | 0 | 0 | 2 |
+| `R7_abstain_no_facts` | 0 | 0 | 0 |
+| `RAG_R1_authority` | 0 | 12 | 0 |
+| `RAG_R2_conflicts` | 0 | 12 | 0 |
+| `RAG_R3_abstain_no_authoritative_hit` | 0 | 0 | 0 |
+| `NUMERIC_VERIFY` | 0 | 12 | 10 |
 
-Les règles `R0`–`R7` du pipeline graphe ne sont pas déclenchées ici : la configuration Neo4j + règles est hors de ce rapport (base injoignable).
+Détail GraphRAG + règles (`06` §2) : `R0` a aplati `721` lignes en `1 046`
+faits ; `R1` a gardé `607` faits et en a dédupliqué `211` ; `R2` a détecté `5`
+conflits ; `R3` a gardé `253` chaînes et en a écarté `73` ; `R4` a détecté `1`
+conflit de chaînes ; `R6` a écarté `228` faits sur `17` entités ambiguës ;
+`NUMERIC_VERIFY` a contrôlé `23` valeurs, en a jugé `11` absentes des preuves et
+bloqué `6` réponses.
 
 ### 6.5 Citations et vérification numérique
 
@@ -273,8 +361,25 @@ Les règles `R0`–`R7` du pipeline graphe ne sont pas déclenchées ici : la co
 | :--- | :---: | :---: | :---: |
 | `llm_only` | — | — | N/A |
 | `rag_hybrid` | 61 | 14 | 7/12 |
+| `graphrag_rules` | 23 | 11 | 6/12 |
 
-Le blocage est compté **par réponse** ; une même réponse peut contenir plusieurs valeurs non vérifiées. Pour le RAG hybride, `12/12` réponses citent au moins une source, mais `7/12` sont bloquées par la règle numérique : le blocage est donc un signal de prudence, pas une preuve d'hallucination.
+Le blocage est compté **par réponse** ; une même réponse peut contenir plusieurs
+valeurs non vérifiées. Pour le RAG hybride, `12/12` réponses citent au moins une
+source, mais `7/12` sont bloquées par la règle numérique. Pour le GraphRAG,
+`10/12` réponses citent au moins un `[SOURCE: …]` et **`10/10` des réponses
+non-abstentionnaires citent une source valide** ; les `2/12` sans citation sont
+exactement les deux abstentions explicites (`N3-06`, `N1-07`), qui portent un
+marqueur `[ABSTENTION: insufficient evidence]`. Aucune citation invalide n'a été
+retenue (`invalid = 0`) ; `6` réponses ont été **réparées** par l'ajout
+déterministe d'un bloc `Sources` construit uniquement à partir des `source_doc`
+des faits retenus (`N3-01`, `N3-02`, `N3-03`, `N3-04`, `N3-05`, `N3-09`). Le
+blocage reste un signal de prudence, pas une preuve d'hallucination.
+
+> **Portée de la précision `1.0` :** elle vérifie que le chemin cité existe
+> parmi les faits utilisés, **pas** que le fait cité est cliniquement le plus
+> pertinent pour la phrase. Exemple : la réponse `N3-01` cite un fait de
+> DOLIPRANE/Efferalgan réel, mais l'audit ne juge pas la qualité du choix de
+> source. Une revue clinique des citations reste nécessaire.
 
 ### 6.6 Lecture qualitative
 
@@ -286,8 +391,11 @@ Le blocage est compté **par réponse** ; une même réponse peut contenir plusi
   exemple l'âge ou le poids du patient cité dans la question) suffit à bloquer
   toute la réponse. C'est un faux négatif de la règle, pas nécessairement une
   erreur du modèle ; le rapport sépare les deux.
-- La configuration **Neo4j + règles** n'est pas mesurée ici : la base est
-  injoignable. Aucun chiffre de `06` ne provient d'un autre graphe.
+- Le **GraphRAG + règles** est le plus traçable (chaque phrase factuelle peut
+  porter sa source, et les citations sont vérifiées contre les faits), mais il
+  est aussi le plus fragile sur ces vignettes : sous-graphe bruité, entités
+  ambiguës (`R6`), conflits de posologie (`R2`) et abstentions explicites. Il ne
+  faut donc pas le présenter comme supérieur au RAG hybride sur l'exactitude.
 - Aucun de ces chiffres ne prouve une supériorité clinique : ils mesurent la
   **traçabilité** et l'**exactitude sur 12 vignettes**, pas l'innocuité.
 
@@ -303,8 +411,11 @@ $env:PYTHONIOENCODING = 'utf-8'
 # La colonne graphe vient du relevé Neo4j stocké.
 .\.venv\Scripts\python.exe -m evaluation.scripts.run_all_modes_eval
 
-# Réponses 12 × 2 (Groq, ~20 min ; écrit 06)
+# Réponses 12 × 3 (Groq + Neo4j live, ~25 min ; écrit 06)
 .\.venv\Scripts\python.exe -m evaluation.scripts.run_answer_evaluation
+
+# Ajouter / rafraîchir uniquement GraphRAG + règles (Neo4j joignable)
+.\.venv\Scripts\python.exe -m evaluation.scripts.run_answer_evaluation --configs graphrag_rules
 
 # Re-scorer sans régénérer les réponses
 .\.venv\Scripts\python.exe -m evaluation.scripts.run_answer_evaluation --rejudge
@@ -321,7 +432,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-**Dernier passage :** `104` tests, `OK`
+**Dernier passage :** `111` tests, `OK`
 ([`results/unittest.log`](results/unittest.log)). Le log couvre les suites
 `ai_api/**/test_*.py` et `data/scrapers/test_parse.py`.
 
@@ -330,10 +441,14 @@ $env:PYTHONIOENCODING = 'utf-8'
 (`ai_api/Retrieval/vector_search/qdrant/storage`), Groq via API
 OpenAI-compatible.
 
-**État git :** les modifications de cette révision sont **non commitées**. Le
-SHA `17b944f` est le dernier commit de base, pas un SHA de clôture. Les
-résultats peuvent varier avec la version du modèle servi par Groq ; les
-prompts et réponses sont conservés pour audit.
+**État git :** les corrections de code, de données et d'évaluation de cette
+révision sont **incluses dans le commit**
+[`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)
+(Ali Kheir Eddine Djeridi, branche `ali`) ; `17b944f` est le commit de base. Les
+précisions rédactionnelles de cette version (attribution §8.1, cas N2-09 §3.3.1,
+questions exclues §4.4) s'appuient sur les artefacts JSON de ce commit. Les
+résultats peuvent varier avec la version du modèle servi par Groq ; les prompts
+et réponses sont conservés pour audit.
 
 ---
 
@@ -362,6 +477,26 @@ Synthèse :
 - **Frontend :** hors périmètre de cette révision, aucun changement. Les
   présents livrables sont backend / évaluation.
 
+### 8.1 Attribution par personne (rapport `01`)
+
+| Personne | Ce qu'elle a fait | Preuve (commit) |
+| :--- | :--- | :--- |
+| **Ali Kheir Eddine Djeridi** (`alix-x0`) | Rapport `01_evaluation_4_modes_50_questions.md` : exécution des 4 modes sur les 50 questions, analyse des résultats, corrections 1–13 de ce document, puis mesure **GraphRAG + règles** du `06` (2026-12-11) | [`17b944f`](https://github.com/alix-x0/pharmeazor/commit/17b944f) (version initiale), [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361) (corrections) |
+| **Amir Abada** (`am4iir`) | Banque de 50 questions (`data/docs/questions_50_clinique.json`), évaluation semaine 2, relevé live Neo4j vs LLM, règles et orchestrateur | `1f0230b`, `c2b09b6`, `a286e59`, `c1a2f59`, `355aee1` |
+
+Ali est l'auteur des deux versions de `01` dans l'historique git ; Amir n'a pas
+modifié ce fichier. La banque de questions initiale est d'Amir (`1f0230b`) ;
+Ali l'a corrigée pour TR-04 dans `6ec1f79`.
+
+### 8.2 Champs « Dépôt » et « Lien vers une preuve »
+
+- **Dépôt :** `https://github.com/alix-x0/pharmeazor` — branche `ali`.
+- **Lien vers une preuve :** `evaluation/03_preuves_et_problemes.md` @
+  [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)
+  (le dépôt ne doit pas être mis dans ce champ).
+- Champs prêts à recopier dans le formulaire :
+  [`00_soumission_conformite.md`](00_soumission_conformite.md).
+
 ---
 
 ## 9. Limites restantes
@@ -375,9 +510,11 @@ Synthèse :
 3. **216 collisions d'`chunk_id`** dans l'ancien index (`33,554` points Qdrant
    contre `33,770` chunks BM25) ; corrigé pour les futurs builds, pas
    reconstruit.
-4. **Neo4j AuraDB indisponible le 2026-12-09** : la colonne graphe de `01`/`02`
-   et les chiffres de `04`/`05` sont le relevé du `2026-12-05`. Toute
-   réévaluation exige une instance accessible.
+4. **Neo4j AuraDB** : injoignable le 2026-12-09, redevenue joignable le
+   2026-12-11 (même base : `15,287` nœuds / `111,145` relations). La colonne
+   graphe de `01`/`02` et les chiffres de `04`/`05` restent le relevé du
+   `2026-12-05` ; seule la configuration **GraphRAG + règles** de `06` a été
+   réexécutée en live le 2026-12-11.
 5. **Tuning in-sample** : le meilleur variant de fusion est choisi sur les 37
    questions évaluées ; pas de split train/test.
 6. **Juge non déterministe** : les étiquettes peuvent varier avec la version du
@@ -396,11 +533,28 @@ Les critiques principales de la revue sont traitées avec des artefacts
 vérifiables :
 
 - l'hybride **n'est plus sous** le dense et BM25 (`22/37` contre `20/37` et
-  `17/37`), avec zéro doublon document dans le Top-3 ;
+  `17/37`), avec zéro doublon document dans le Top-3 ; sur le sous-ensemble de
+  28 questions du retour, il passe de `15/28` (53,6 %) à **`22/28` (78,6 %)** ;
 - les réponses générées sont **notées** (`exacte / partielle / fausse /
-  abstention`), les citations sont **comptées** et le blocage numérique est
-  séparé ;
+  abstention`) sur **3 configurations** (LLM seul, RAG hybride, GraphRAG +
+  règles), les citations sont **comptées** et le blocage numérique est séparé ;
 - le graphe et les règles sont **quantifiés** et correctement étiquetés :
-  **Neo4j AuraDB uniquement**, retrieval Cypher brut.
+  **Neo4j AuraDB uniquement** ; le retrieval Cypher brut est évalué dans
+  `01`/`02`, et les règles `R0`–`R7` sont exercées dans la configuration
+  GraphRAG de `06`.
 - les chiffres sont présentés par périmètre (`strict` / `any_exact` / `résolu`)
   et le graphe Neo4j n'est pas appelé « GraphRAG complet ».
+
+---
+
+## 11. Décision de conformité
+
+```text
+Partiellement rempli.
+- Mesures 1 à 3 : OUI (chiffres, artefacts JSON, commit 6ec1f79).
+- Conformité : PARTIEL (Dépôt/preuve à recopier ; outils d'aide au code à lister).
+- Réserves : tuning in-sample ; GraphRAG + règles 5/12 vs RAG hybride 7/12 ;
+  R5 non déclenchée ; graphe 01/02 = relevé du 2026-12-05.
+```
+
+Champs prêts à recopier : [`00_soumission_conformite.md`](00_soumission_conformite.md).

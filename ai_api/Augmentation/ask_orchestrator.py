@@ -32,6 +32,7 @@ from ai_api.Augmentation.rules import (
     strip_source_citations,
 )
 from ai_api.Generation.llm_client import GroqOSSClient, LLMConfig
+from ai_api.Tools.registry import detect_and_run_tools
 
 if load_dotenv is not None:
     _api_dir = os.path.dirname(os.path.dirname(__file__))
@@ -236,7 +237,11 @@ def _fetch_subgraph(driver, entity_ids: list[str]) -> tuple[list[dict], list[dic
 
 
 
-def _build_prompt(question: str, decision: dict) -> str:
+def _build_prompt(
+    question: str,
+    decision: dict,
+    tool_results: list[dict[str, Any]] | None = None,
+) -> str:
     def _short(text: str, limit: int = 200) -> str:
         t = (text or "").strip()
         return t if len(t) <= limit else t[:limit].rstrip() + "..."
@@ -281,6 +286,7 @@ def _build_prompt(question: str, decision: dict) -> str:
         for c in decision.get("chains", [])[:5]
     ]
     chain_conflicts = decision.get("chain_conflicts", [])
+    compact_tools = tool_results or []
 
     return f"""Question : {question}
 
@@ -289,6 +295,9 @@ FAITS AUTORISÉS — utilisé UNIQUEMENT ces faits, aucune connaissance externe 
 
 CHAÎNES MULTI-ÉTAPES :
 {json.dumps(compact_chains, ensure_ascii=False)}
+
+OUTILS EXÉCUTÉS (résultats déterministes / API — ne jamais inventer un résultat d'outil) :
+{json.dumps(compact_tools, ensure_ascii=False)}
 
 CONFLITS DÉTECTÉS :
 {json.dumps(decision["conflicts"], ensure_ascii=False)}
@@ -299,9 +308,9 @@ CONFLITS DE CHAÎNES :
 ABSTENTION : {decision["abstained"]} ({decision["reason"] or "aucune"})
 
 INSTRUCTIONS :
-1. Réponds uniquement à partir des FAITS et des CHAÎNES MULTI-ÉTAPES ci-dessus. Zéro connaissance médicale externe.
-2. Préserve les conditions attachées à HAS_POSOLOGY / HAS_MAX_DOSE et le niveau de gravité des interactions.
-3. Dans le champ `answer`, chaque phrase appuyée sur un fait doit se terminer par un marqueur `[SOURCE: <source_doc>]` reprenant exactement le champ `source_doc` du fait utilisé. N'invente jamais de source.
+1. Réponds uniquement à partir des FAITS, des CHAÎNES MULTI-ÉTAPES et des OUTILS EXÉCUTÉS ci-dessus. Zéro connaissance médicale externe.
+2. Préserve les conditions attachées à HAS_POSOLOGY / HAS_MAX_DOSE et le niveau de gravité des interactions. Si un outil a renvoyé une erreur ou `found=false`, signale-le honnêtement sans inventer de résultat.
+3. Dans le champ `answer`, chaque phrase appuyée sur un fait doit se terminer par un marqueur `[SOURCE: <source_doc>]` reprenant exactement le champ `source_doc` du fait utilisé (ou `[SOURCE: tool:<name>]` si un outil a fourni le calcul/lookup). N'invente jamais de source.
 4. Si un CONFLIT ou un CONFLIT DE CHAÎNES concerne la question, expose explicitement les deux valeurs, leurs sources et leurs dates de collecte, puis la règle P1–P5 qui tranche. Si `winner` vaut null, dis que le désaccord reste ouvert. Ne choisis jamais une valeur en silence.
 5. Si ABSTENTION = true, refuse de répondre et explique pourquoi.
 6. Réponds en JSON strict, sans texte autour :
@@ -401,8 +410,22 @@ async def ask_question(question: str) -> dict:
 
         decision = apply_rules(rows, entities, paths=paths)
 
+        try:
+            tool_traces = detect_and_run_tools(question)
+        except Exception:
+            tool_traces = []
 
-        prompt = _build_prompt(question, decision)
+        has_tool_success = any(
+            isinstance(t, dict) and t.get("error") is None for t in tool_traces
+        )
+        if decision["abstained"] and has_tool_success:
+            decision = {
+                **decision,
+                "abstained": False,
+                "reason": None,
+            }
+
+        prompt = _build_prompt(question, decision, tool_results=tool_traces)
 
 
         raw_answer = _call_llm(prompt)
@@ -413,6 +436,11 @@ async def ask_question(question: str) -> dict:
 
         chains = decision.get("chains", [])
         chain_conflicts = decision.get("chain_conflicts", [])
+        tool_sources = [
+            f"tool:{t['name']}"
+            for t in tool_traces
+            if isinstance(t, dict) and t.get("error") is None and t.get("name")
+        ]
         sources = sorted({
             *(
                 f.get("source_doc")
@@ -425,6 +453,7 @@ async def ask_question(question: str) -> dict:
                 for src in c.get("sources", [])
                 if src
             ),
+            *tool_sources,
         })
 
         answer_text = parsed.get("answer", raw_answer)
@@ -462,6 +491,13 @@ async def ask_question(question: str) -> dict:
 
         evidence_items = list(decision["kept"]) + [
             hop for chain in chains for hop in chain.get("hops", [])
+        ] + [
+            {
+                "description": json.dumps(t, ensure_ascii=False),
+                "source_doc": f"tool:{t.get('name')}",
+            }
+            for t in tool_traces
+            if isinstance(t, dict) and t.get("error") is None
         ]
         numeric_verification = (
             apply_numeric_verification(answer_text, evidence_items)
@@ -505,6 +541,7 @@ async def ask_question(question: str) -> dict:
             "sources":              sources,
             "versions":             versions,
             "facts_used":           decision["kept"],
+            "tools_used":           tool_traces,
             "chains":               chains,
             "graph_path":           graph_path,
             "rules_applied":        decision["rules_applied"],
@@ -534,6 +571,7 @@ async def ask_question(question: str) -> dict:
                 "num_versions":        len(versions),
                 "num_conflicts":       len(conflicts),
                 "num_chain_conflicts": len(chain_conflicts),
+                "tools":               tool_traces,
             },
         }
     finally:

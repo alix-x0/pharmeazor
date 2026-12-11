@@ -644,3 +644,16 @@ Partiellement rempli.
 ```
 
 Champs prêts à recopier : [`00_soumission_conformite.md`](00_soumission_conformite.md).
+
+---
+
+## 12. Outils appelables (`ai_api/Tools/`) — Questions de démonstration
+
+Deux outils déterministes/API sont enregistrés dans `ai_api/Tools/registry.py` (`TOOL_SCHEMAS` + routeur `detect_and_run_tools()`) et tracés dans `trace.tools = [{name, arguments, result, latency_ms, error}]` de `/kg/ask` et `/ask` :
+
+1. **Calculateur de clairance rénale (`renal_clearance` — Cockcroft-Gault) :**
+   - *Question de démonstration :* « Quelle est la clairance rénale (Cockcroft-Gault) d'un homme de 70 ans pesant 70 kg avec une créatinine à 1,2 mg/dL ? »
+   - *Comportement attendu :* Exécution déterministe de `renal_clearance(age=70, weight_kg=70, sex="male", creatinine_mg_dl=1.2)` → `56.71 mL/min` (`moderately decreased (30-59 mL/min)`), résultat injecté dans le prompt et vérifié par `apply_numeric_verification`.
+2. **Recherche RxNorm (`drug_name_lookup` — timeout strict 5 s + repli hors-ligne) :**
+   - *Question de démonstration :* « Quel est l'identifiant RxNorm (RxCUI) pour la marque "TYLENOL" ? »
+   - *Comportement attendu :* Interrogation de `https://rxnav.nlm.nih.gov/REST/drugs.json?name=TYLENOL` (timeout 5 s). En cas de panne réseau ou timeout, `drug_name_lookup` renvoie un repli propre `source="offline_fallback"`, `found=False`, `error=...` et `/ask` continue sans crasher.

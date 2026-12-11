@@ -10,7 +10,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
-from openai import OpenAI, OpenAIError
+try:
+    from openai import OpenAI, OpenAIError
+except ImportError:  # pragma: no cover - optional when running with injected/mocked client
+    OpenAI = None  # type: ignore[assignment]
+    OpenAIError = Exception  # type: ignore[assignment,misc]
 
 try:
     from dotenv import dotenv_values
@@ -126,6 +130,7 @@ class LLMResponse:
     content: str
     model: str
     usage: Dict[str, Any] = field(default_factory=dict)
+    tool_calls: List[Dict[str, Any]] = field(default_factory=list)
 
 
 class GroqOSSClient:
@@ -153,6 +158,8 @@ class GroqOSSClient:
         messages: List[Dict[str, str]],
         temperature: float,
         max_tokens: Optional[int],
+        tools: Optional[Sequence[Dict[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
     ) -> Any:
         kwargs: Dict[str, Any] = {
             "model": self.config.model,
@@ -161,6 +168,10 @@ class GroqOSSClient:
         }
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
+        if tools:
+            kwargs["tools"] = list(tools)
+            if tool_choice is not None:
+                kwargs["tool_choice"] = tool_choice
         return sdk_client.chat.completions.create(**kwargs)
 
     def generate(
@@ -169,6 +180,8 @@ class GroqOSSClient:
         *,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
+        tools: Optional[Sequence[Dict[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
     ) -> LLMResponse:
         """Send chat messages to openai/gpt-oss-120b and return the generated response."""
         message_list = list(messages)
@@ -186,8 +199,12 @@ class GroqOSSClient:
                     message_list,
                     resolved_temp,
                     resolved_max_tokens,
+                    tools=tools,
+                    tool_choice=tool_choice,
                 )
             else:
+                if OpenAI is None:
+                    raise RuntimeError("openai package is not installed. Install ai_api/requirements.txt.")
                 with OpenAI(
                     api_key=self.config.api_key,
                     base_url=self.config.base_url,
@@ -198,6 +215,8 @@ class GroqOSSClient:
                         message_list,
                         resolved_temp,
                         resolved_max_tokens,
+                        tools=tools,
+                        tool_choice=tool_choice,
                     )
         except OpenAIError as exc:
             logger.warning("Groq chat completion failed (%s).", type(exc).__name__)
@@ -207,8 +226,22 @@ class GroqOSSClient:
             ) from exc
 
         choices = getattr(response, "choices", None) or []
-        content = choices[0].message.content if choices and choices[0].message else None
-        if not content or not str(content).strip():
+        message_obj = choices[0].message if choices else None
+        content = getattr(message_obj, "content", None) if message_obj is not None else None
+        raw_tool_calls = getattr(message_obj, "tool_calls", None) or []
+        tool_calls: List[Dict[str, Any]] = []
+        for tc in raw_tool_calls:
+            fn_obj = getattr(tc, "function", None)
+            tool_calls.append(
+                {
+                    "id": getattr(tc, "id", None),
+                    "type": getattr(tc, "type", "function"),
+                    "name": getattr(fn_obj, "name", None) if fn_obj is not None else None,
+                    "arguments": getattr(fn_obj, "arguments", None) if fn_obj is not None else None,
+                }
+            )
+
+        if (not content or not str(content).strip()) and not tool_calls:
             raise RuntimeError("Groq returned an empty response.")
 
         usage_obj = getattr(response, "usage", None)
@@ -221,4 +254,9 @@ class GroqOSSClient:
             }
 
         model_name = getattr(response, "model", None) or self.config.model
-        return LLMResponse(content=str(content).strip(), model=str(model_name), usage=usage)
+        return LLMResponse(
+            content=str(content).strip() if content else "",
+            model=str(model_name),
+            usage=usage,
+            tool_calls=tool_calls,
+        )

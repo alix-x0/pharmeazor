@@ -95,11 +95,13 @@ Décision : Partiellement rempli.
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | LLM seul | 5 | 7 | 0 | 0 | 12/12 | 0/12 |
 | RAG hybride | 5 | 2 | 2 | 3 | 7/12 | 12/12 |
-| GraphRAG + règles | 1 | 4 | 5 | 2 | 5/12 | 8/12 |
+| GraphRAG + règles | 1 | 4 | 5 | 2 | 5/12 | 10/12 |
 
 - Réponse finale `N3-01` avec citations : `06` §4.
 - Citations vérifiées contre les passages réellement envoyés ; GraphRAG :
-  `8/12` réponses citent, précision des citations `1.0`.
+  `10/10` réponses non-abstentionnaires citent une source valide (`invalid = 0`,
+  `6` réponses réparées par un bloc `Sources` déterministe) ; les `2` abstentions
+  (`N3-06`, `N1-07`) sont exemptées et portent un marqueur explicite.
 - Détail : `06` §1–§4, `results/answer_evaluation.json`.
 
 ### 6.3 Règles et graphe
@@ -108,7 +110,7 @@ Décision : Partiellement rempli.
   `R5` 0, `R6` 2, `R7` 0, `NUMERIC_VERIFY` 10.
 - RAG hybride : `RAG_R1` 12 (`60` passages gardés, `0` rejeté), `RAG_R2` 12
   (`0` conflit), `NUMERIC_VERIFY` 12 (`61` valeurs, `14` absentes, `7` bloquées).
-- Tests : `104` tests, `OK` (`results/unittest.log`).
+- Tests : `111` tests, `OK` (`results/unittest.log`).
 - Graphe : `111 145` relations, `604` rejetées par la validation de citation.
 - Validation manuelle : `21/30` justes (`70,0 %`), `8` fausses, `1` incertaine.
 - Détail : `05`, `06` §2.

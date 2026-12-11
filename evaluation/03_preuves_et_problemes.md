@@ -309,7 +309,7 @@ Source : [`results/neo4j_graph_stats.json`](results/neo4j_graph_stats.json) et
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `llm_only` | 5 | 7 | 0 | 0 | 12 | 0/12 | N/A | 8.2 s |
 | `rag_hybrid` | 5 | 2 | 2 | 3 | 7 | 12/12 | 7/12 | 27.8 s |
-| `graphrag_rules` | 1 | 4 | 5 | 2 | 5 | 8/12 | 5/12 | 34.0 s |
+| `graphrag_rules` | 1 | 4 | 5 | 2 | 5 | 10/12 | 6/12 | 35.7 s |
 
 Le GraphRAG + règles est donc **en retrait** sur ces 12 vignettes : il retrouve
 `N3-07` (warfarine + métronidazole) exactement et `N3-01`, `N3-04`, `N3-08`,
@@ -348,8 +348,8 @@ Détail GraphRAG + règles (`06` §2) : `R0` a aplati `721` lignes en `1 046`
 faits ; `R1` a gardé `607` faits et en a dédupliqué `211` ; `R2` a détecté `5`
 conflits ; `R3` a gardé `253` chaînes et en a écarté `73` ; `R4` a détecté `1`
 conflit de chaînes ; `R6` a écarté `228` faits sur `17` entités ambiguës ;
-`NUMERIC_VERIFY` a contrôlé `19` valeurs, en a jugé `7` absentes des preuves et
-bloqué `5` réponses.
+`NUMERIC_VERIFY` a contrôlé `23` valeurs, en a jugé `11` absentes des preuves et
+bloqué `6` réponses.
 
 ### 6.5 Citations et vérification numérique
 
@@ -357,17 +357,19 @@ bloqué `5` réponses.
 | :--- | :---: | :---: | :---: |
 | `llm_only` | — | — | N/A |
 | `rag_hybrid` | 61 | 14 | 7/12 |
-| `graphrag_rules` | 19 | 7 | 5/12 |
+| `graphrag_rules` | 23 | 11 | 6/12 |
 
 Le blocage est compté **par réponse** ; une même réponse peut contenir plusieurs
 valeurs non vérifiées. Pour le RAG hybride, `12/12` réponses citent au moins une
 source, mais `7/12` sont bloquées par la règle numérique. Pour le GraphRAG,
-`8/12` réponses citent au moins un `[SOURCE: …]` et toutes les citations
-retrouvées correspondent à un `source_doc` réellement présent dans les faits
-(`précision 1.0`) ; les `4/12` sans citation sont soit des abstentions
-(`N3-06`, `N1-07`), soit des réponses dont le texte numérique a été remplacé
-(`N3-03`) ou qui n'ont pas cité (`N3-02`). Le blocage reste un signal de
-prudence, pas une preuve d'hallucination.
+`10/12` réponses citent au moins un `[SOURCE: …]` et **`10/10` des réponses
+non-abstentionnaires citent une source valide** ; les `2/12` sans citation sont
+exactement les deux abstentions explicites (`N3-06`, `N1-07`), qui portent un
+marqueur `[ABSTENTION: insufficient evidence]`. Aucune citation invalide n'a été
+retenue (`invalid = 0`) ; `6` réponses ont été **réparées** par l'ajout
+déterministe d'un bloc `Sources` construit uniquement à partir des `source_doc`
+des faits retenus (`N3-01`, `N3-02`, `N3-03`, `N3-04`, `N3-05`, `N3-09`). Le
+blocage reste un signal de prudence, pas une preuve d'hallucination.
 
 > **Portée de la précision `1.0` :** elle vérifie que le chemin cité existe
 > parmi les faits utilisés, **pas** que le fait cité est cliniquement le plus
@@ -426,7 +428,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-**Dernier passage :** `104` tests, `OK`
+**Dernier passage :** `111` tests, `OK`
 ([`results/unittest.log`](results/unittest.log)). Le log couvre les suites
 `ai_api/**/test_*.py` et `data/scrapers/test_parse.py`.
 

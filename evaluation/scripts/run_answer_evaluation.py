@@ -846,8 +846,13 @@ def write_report(
                 continue
             judge = result.get("judge") or {}
             block_note = " · **réponse bloquée par la vérification numérique**" if result.get("numeric", {}).get("blocked") else ""
+            citations = result.get("citations", {}) or {}
+            citation_note = (
+                f" · citations : {citations.get('citation_count', 0)}"
+                f" (réparée : {'oui' if citations.get('repaired') else 'non'})"
+            )
             lines += [
-                f"**{config_labels.get(configuration, configuration)}** — `{judge.get('label', '?')}`{block_note}",
+                f"**{config_labels.get(configuration, configuration)}** — `{judge.get('label', '?')}`{block_note}{citation_note}",
                 "",
                 f"> {result.get('raw_answer', result.get('answer', '')).replace(chr(10), ' ')[:900]}",
                 "",

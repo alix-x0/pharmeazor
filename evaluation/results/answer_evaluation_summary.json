@@ -10,6 +10,8 @@
       },
       "exact_or_partial": 12,
       "citation_answers": 0,
+      "non_abstention_citations": 0,
+      "non_abstention_total": 12,
       "judge_sources": {
         "llm_judge": 5,
         "heuristic": 7,
@@ -27,6 +29,8 @@
       },
       "exact_or_partial": 7,
       "citation_answers": 12,
+      "non_abstention_citations": 9,
+      "non_abstention_total": 9,
       "judge_sources": {
         "llm_judge": 6,
         "heuristic": 6,
@@ -43,14 +47,16 @@
         "abstention": 2
       },
       "exact_or_partial": 5,
-      "citation_answers": 8,
+      "citation_answers": 10,
+      "non_abstention_citations": 10,
+      "non_abstention_total": 10,
       "judge_sources": {
         "llm_judge": 12,
         "heuristic": 0,
         "missing": 0
       },
-      "numeric_blocked": 5,
-      "median_latency_s": 33.993
+      "numeric_blocked": 6,
+      "median_latency_s": 35.734
     }
   },
   "rules": {
@@ -179,9 +185,9 @@
           "dropped": 73
         },
         "NUMERIC_VERIFY": {
-          "claims": 19,
-          "unverified": 7,
-          "blocked": 5
+          "claims": 23,
+          "unverified": 11,
+          "blocked": 6
         },
         "R4_chain_conflicts": {
           "conflicts": 1

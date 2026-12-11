@@ -14,8 +14,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
+from ai_api.Augmentation.inference_rules import format_conflict_notice
 from ai_api.Augmentation.rules import (
+    apply_rag_hit_rules,
     build_rag_messages,
+    detect_language,
     get_abstention_message,
     is_abstention_response,
 )
@@ -75,6 +78,8 @@ class RAGAnswer:
     abstained: bool
     hits: List[SearchHit] = field(default_factory=list)
     sources: List[Dict[str, Any]] = field(default_factory=list)
+    versions: List[Dict[str, Any]] = field(default_factory=list)
+    conflicts: List[Dict[str, Any]] = field(default_factory=list)
     latency_seconds: float = 0.0
     usage: Dict[str, Any] = field(default_factory=dict)
 
@@ -88,6 +93,8 @@ class RAGAnswer:
             "abstained": self.abstained,
             "total_retrieved": len(self.hits),
             "sources": list(self.sources),
+            "versions": list(self.versions),
+            "conflicts": list(self.conflicts),
             "hits": [hit.to_dict() for hit in self.hits],
             "latency_seconds": round(self.latency_seconds, 4),
             "usage": dict(self.usage),
@@ -378,14 +385,22 @@ class AugmentedRAG:
                 abstained=True,
                 hits=[],
                 sources=[],
+                versions=[],
+                conflicts=[],
                 latency_seconds=elapsed,
             )
 
+        hit_decision = apply_rag_hit_rules(hits) if hits else {
+            "ranked_hits": [],
+            "versions": [],
+            "conflicts": [],
+        }
         messages = build_rag_messages(
             question_text,
             hits,
             extra_rules=self.extra_rules,
             max_chars_per_hit=self.max_chars_per_hit,
+            hit_decision=hit_decision,
         )
         llm_response = self.llm_client.generate(
             messages,
@@ -394,15 +409,28 @@ class AugmentedRAG:
         )
         elapsed = time.perf_counter() - started
 
+        conflicts = hit_decision.get("conflicts", [])
+        answer_text = llm_response.content
+        abstained = is_abstention_response(answer_text)
+        if conflicts and not abstained:
+            notice = format_conflict_notice(
+                conflicts,
+                detect_language(question_text),
+            )
+            if notice:
+                answer_text = f"{answer_text.rstrip()}\n\n{notice}".strip()
+
         return RAGAnswer(
             question=question_text,
-            answer=llm_response.content,
+            answer=answer_text,
             mode=canonical_mode,
             retriever_name=retriever_name,
             model=llm_response.model,
-            abstained=is_abstention_response(llm_response.content),
+            abstained=abstained,
             hits=hits,
             sources=[_hit_to_source(hit) for hit in hits],
+            versions=hit_decision.get("versions", []),
+            conflicts=conflicts,
             latency_seconds=elapsed,
             usage=llm_response.usage,
         )

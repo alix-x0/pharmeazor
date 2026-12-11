@@ -11,6 +11,10 @@
   artefacts de résultats.
 - **Périmètre :** backend RAG / Knowledge Graph, évaluation et données.
   **Aucun changement frontend.**
+- **Semaine 5 — citations :** code et tests dans `ab95dda` (audit
+  `[SOURCE: …]`, suppression des chemins invalides, bloc `Sources`
+  déterministe, marqueur d'abstention) ; mesure, rapports et PR dans
+  [#25](https://github.com/alix-x0/pharmeazor/pull/25) (`530178f`).
 - **Échéance initiale :** vendredi 04/12/2026.
 
 > [!IMPORTANT]

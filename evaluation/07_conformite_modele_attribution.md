@@ -40,8 +40,9 @@ fichier. La banque initiale est d'Amir ; Ali l'a corrigée pour TR-04.
 ### 1.3 Dépôt et preuve
 
 - **Dépôt :** `https://github.com/alix-x0/pharmeazor` (branche `ali`).
-- **Lien vers une preuve :** `evaluation/03_preuves_et_problemes.md` au commit
-  [`6ec1f79`](https://github.com/alix-x0/pharmeazor/commit/6ec1f79dec8a0fa9c6452ec5eb68d03c82f11361)
+- **Lien vers une preuve :** PR [#25](https://github.com/alix-x0/pharmeazor/pull/25)
+  (code `ab95dda`, mesure `530178f`) ; le document de preuve reste
+  [`03_preuves_et_problemes.md`](03_preuves_et_problemes.md).
   — le dépôt ne doit pas être placé dans ce champ.
 - Champs prêts à recopier : [`00_soumission_conformite.md`](00_soumission_conformite.md).
 

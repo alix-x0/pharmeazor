@@ -136,12 +136,6 @@ export default function AboutUs() {
                                 to build a platform that truly serves the health of all Algerians.
                             </p>
                         </div>
-                        <Link to="/register">
-                            <Button variant="outline" className="rounded-[12px] font-medium text-[13.5px] px-6 h-10 group border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 dark:text-white transition-all shadow-sm">
-                                Join Our Mission
-                                <ArrowRight className="ml-2 h-4 w-4 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white group-hover:translate-x-0.5 transition-all" />
-                            </Button>
-                        </Link>
                     </div>
 
                     <div className="grid md:grid-cols-3 gap-6">
@@ -189,11 +183,6 @@ export default function AboutUs() {
                             <Link to="/interactions">
                                 <Button className="bg-white hover:bg-slate-100 text-slate-900 px-8 h-12 rounded-[12px] font-medium text-[14.5px] shadow-xl active:scale-[0.98] transition-all">
                                     Check Interactions
-                                </Button>
-                            </Link>
-                            <Link to="/register">
-                                <Button variant="outline" className="border-white/20 bg-white/5 text-white hover:bg-white/10 px-8 h-12 rounded-[12px] font-medium text-[14.5px] active:scale-[0.98] transition-all">
-                                    Join Medora
                                 </Button>
                             </Link>
                         </div>

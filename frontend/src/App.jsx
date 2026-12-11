@@ -8,8 +8,6 @@ import Footer from "@/components/layout/Footer";
 import ProtectedRoute from "@/routes/ProtectedRoute";
 import AdminRoute from "@/routes/AdminRoute";
 import PharmacistRoute from "@/routes/PharmacistRoute";
-import Login from "@/pages/Login";
-import Register from "@/pages/Register";
 import Home from "@/pages/Home";
 import AdminPanel from "@/pages/AdminPanel";
 import AboutUs from "@/pages/AboutUs";
@@ -32,10 +30,9 @@ function ScrollToTop() {
 
 function App() {
   const location = useLocation();
-  const isAuthPage = location.pathname === "/login" || location.pathname === "/register";
   const isDashboardPage = location.pathname.startsWith("/dashboard");
   const isChatPage = location.pathname === "/ai-chat";
-  const hideNavFooter = isAuthPage || isDashboardPage;
+  const hideNavFooter = isDashboardPage;
   const hideFooter = hideNavFooter || isChatPage;
 
   return (
@@ -62,8 +59,6 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
                 <Route
                   path="/admin"
                   element={
@@ -72,7 +67,6 @@ function App() {
                     </AdminRoute>
                   }
                 />
-                <Route path="/logout" element={<Logout />} />
 
                 {/* Dashboard Routes */}
                 <Route path="/dashboard" element={<PharmacistRoute><DashboardLayout /></PharmacistRoute>}>
@@ -97,11 +91,6 @@ function App() {
       </ThemeProvider>
     </LanguageProvider>
   );
-}
-
-function Logout() {
-  localStorage.clear();
-  return <Navigate to="/login" />;
 }
 
 export default App;

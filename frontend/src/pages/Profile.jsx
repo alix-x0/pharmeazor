@@ -48,7 +48,7 @@ export default function Profile() {
                 if (token) {
                     const res = await api.get('/auth/profile/');
                     setProfile(res.data);
-                } else { navigate('/login'); }
+                } else { navigate('/'); }
             } catch (error) { console.error(error); }
             finally { setLoading(false); }
         };

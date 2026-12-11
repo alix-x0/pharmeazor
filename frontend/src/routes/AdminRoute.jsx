@@ -32,7 +32,7 @@ function AdminRoute({ children }) {
             </ProtectedRoute>
         );
     } else {
-        return <Navigate to="/login" />;
+        return <Navigate to="/" />;
     }
 }
 

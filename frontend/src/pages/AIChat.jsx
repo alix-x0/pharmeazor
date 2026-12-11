@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Bot,
   User,
@@ -23,6 +24,9 @@ import {
   ShieldAlert,
   AlertTriangle,
   ListChecks,
+  ArrowDown,
+  Check,
+  Copy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -820,11 +824,13 @@ function TracePanel({ traceData }) {
   );
 }
 
+const smoothEase = [0.22, 1, 0.36, 1];
+
 export default function AIChat({ embedded = false }) {
   const { t, language } = useLanguage();
   const [sessions, setSessions] = useState(loadInitialSessions);
   const [activeSessionId, setActiveSessionId] = useState(() =>
-    loadInitialActiveSessionId(loadInitialSessions())
+    loadInitialActiveSessionId(sessions)
   );
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -852,9 +858,15 @@ export default function AIChat({ embedded = false }) {
     }
     return "hybrid";
   });
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState(null);
+  const [streamingMsg, setStreamingMsg] = useState(null); // { sessionId, index, fullText, visibleText }
+  const messagesContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const searchInputRef = useRef(null);
+  const prevSessionIdRef = useRef(activeSessionId);
+  const rafRef = useRef(null);
 
   const activeSession = useMemo(
     () => sessions.find((s) => s.id === activeSessionId) || null,
@@ -905,6 +917,10 @@ export default function AIChat({ embedded = false }) {
     }
   }, [sessions, activeSessionId]);
 
+  const scrollToBottom = useCallback((behavior = "smooth") => {
+    messagesEndRef.current?.scrollIntoView({ behavior, block: "end" });
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(CHAT_MODE_STORAGE_KEY, chatMode);
@@ -915,8 +931,90 @@ export default function AIChat({ embedded = false }) {
   }, [chatMode, ragMode]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading, activeSessionId]);
+    const isSessionSwitch = prevSessionIdRef.current !== activeSessionId;
+    prevSessionIdRef.current = activeSessionId;
+    scrollToBottom(isSessionSwitch ? "auto" : "smooth");
+  }, [messages.length, loading, activeSessionId, scrollToBottom]);
+
+  useEffect(() => {
+    if (streamingMsg && !showScrollBottom) {
+      scrollToBottom("auto");
+    }
+  }, [streamingMsg, showScrollBottom, scrollToBottom]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [input]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const handleMessagesScroll = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 120);
+  }, []);
+
+  const handleCopyMessage = useCallback(async (text, idx) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIdx(idx);
+      setTimeout(() => {
+        setCopiedIdx((prev) => (prev === idx ? null : prev));
+      }, 1800);
+    } catch {
+      // Ignore clipboard errors
+    }
+  }, []);
+
+  const startProgressiveReveal = useCallback((sessionId, messageIndex, fullText) => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    if (!fullText || fullText.length < 24) {
+      setStreamingMsg(null);
+      return;
+    }
+
+    const totalLen = fullText.length;
+    const durationMs = Math.min(1100, Math.max(320, totalLen * 2.2));
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      // Ease-out cubic for natural deceleration
+      const eased = 1 - Math.pow(1 - progress, 3);
+      let cut = Math.floor(eased * totalLen);
+      // Snap to word boundary when mid-text to avoid jagged partial words
+      if (cut < totalLen) {
+        const nextSpace = fullText.indexOf(" ", cut);
+        if (nextSpace !== -1 && nextSpace - cut < 14) {
+          cut = nextSpace;
+        }
+      }
+
+      if (progress >= 1 || cut >= totalLen) {
+        setStreamingMsg(null);
+        rafRef.current = null;
+        return;
+      }
+
+      setStreamingMsg({
+        sessionId,
+        index: messageIndex,
+        visibleText: fullText.slice(0, cut),
+      });
+      rafRef.current = requestAnimationFrame(step);
+    };
+
+    setStreamingMsg({ sessionId, index: messageIndex, visibleText: "" });
+    rafRef.current = requestAnimationFrame(step);
+  }, []);
 
   useEffect(() => {
     if (searchOpen) {
@@ -996,6 +1094,7 @@ export default function AIChat({ embedded = false }) {
         data?.retrieval_mode ||
         data?.retriever_name ||
         (chatMode === "rag" ? data?.mode || ragMode : chatMode);
+      const newIndex = historyBeforeSend.length + 1;
 
       upsertSessionMessages(
         targetSessionId,
@@ -1014,6 +1113,7 @@ export default function AIChat({ embedded = false }) {
         ],
         trimmed
       );
+      startProgressiveReveal(targetSessionId, newIndex, answerText);
     } catch (err) {
       setError(err.message || t("ai_chat_error_generic"));
       setLastFailedMessage(trimmed);
@@ -1035,20 +1135,32 @@ export default function AIChat({ embedded = false }) {
     }
   };
 
+  const clearReveal = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setStreamingMsg(null);
+  }, []);
+
   const handleNewChat = () => {
     if (loading) return;
+    clearReveal();
     setActiveSessionId(null);
     setInput("");
     setError(null);
     setLastFailedMessage("");
+    setShowScrollBottom(false);
     inputRef.current?.focus();
   };
 
   const handleSelectSession = (sessionId) => {
     if (loading) return;
+    clearReveal();
     setActiveSessionId(sessionId);
     setError(null);
     setLastFailedMessage("");
+    setShowScrollBottom(false);
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setSidebarOpen(false);
     }
@@ -1058,6 +1170,9 @@ export default function AIChat({ embedded = false }) {
   const handleDeleteSession = (e, sessionId) => {
     e.stopPropagation();
     if (loading) return;
+    if (activeSessionId === sessionId) {
+      clearReveal();
+    }
     setSessions((prev) => {
       const remaining = prev.filter((s) => s.id !== sessionId);
       if (activeSessionId === sessionId) {
@@ -1294,148 +1409,263 @@ export default function AIChat({ embedded = false }) {
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
-            {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center min-h-full text-center py-4">
-                <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
-                  <Sparkles className="w-6 h-6 text-primary" />
-                </div>
-                <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-zinc-50 tracking-tight mb-1.5">
-                  {t("ai_chat_empty_title")}
-                </h2>
-                <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-md mb-6">
-                  {t("ai_chat_empty_desc")}
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl w-full">
-                  {prompts.map((prompt, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleSend(prompt)}
-                      className="text-start text-[13px] font-medium text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-900/60 border border-slate-200/70 dark:border-zinc-800 rounded-xl px-4 py-3 hover:bg-blue-50/60 dark:hover:bg-zinc-800 hover:border-primary/30 transition-all active:scale-[0.99] disabled:opacity-50"
+          <div className="relative flex-1 min-h-0 flex flex-col">
+            <div
+              ref={messagesContainerRef}
+              onScroll={handleMessagesScroll}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 space-y-4"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {messages.length === 0 ? (
+                  <motion.div
+                    key="empty-state"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.25, ease: smoothEase }}
+                    className="flex flex-col items-center justify-center min-h-full text-center py-4"
+                  >
+                    <motion.div
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.35, ease: smoothEase }}
+                      className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mb-4"
                     >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              messages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={`flex gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                >
-                  {msg.role === "assistant" && (
-                    <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <Sparkles className="w-6 h-6 text-primary" />
+                    </motion.div>
+                    <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-zinc-50 tracking-tight mb-1.5">
+                      {t("ai_chat_empty_title")}
+                    </h2>
+                    <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-md mb-6">
+                      {t("ai_chat_empty_desc")}
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl w-full">
+                      {prompts.map((prompt, idx) => (
+                        <motion.button
+                          key={idx}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleSend(prompt)}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: 0.28,
+                            delay: 0.05 + idx * 0.04,
+                            ease: smoothEase,
+                          }}
+                          whileHover={{ y: -2 }}
+                          whileTap={{ scale: 0.985 }}
+                          className="text-start text-[13px] font-medium text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-900/60 border border-slate-200/70 dark:border-zinc-800 rounded-xl px-4 py-3 hover:bg-blue-50/60 dark:hover:bg-zinc-800 hover:border-primary/30 transition-colors disabled:opacity-50"
+                        >
+                          {prompt}
+                        </motion.button>
+                      ))}
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={activeSessionId || "active-chat"}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.2, ease: smoothEase }}
+                    className="space-y-4"
+                  >
+                    {messages.map((msg, idx) => {
+                      const isStreamingThis =
+                        streamingMsg &&
+                        streamingMsg.sessionId === activeSessionId &&
+                        streamingMsg.index === idx;
+                      const displayContent = isStreamingThis
+                        ? streamingMsg.visibleText
+                        : msg.content;
+
+                      return (
+                        <motion.div
+                          key={`${activeSessionId}-${idx}`}
+                          initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ duration: 0.24, ease: smoothEase }}
+                          className={`group/msg flex gap-3 ${
+                            msg.role === "user" ? "justify-end" : "justify-start"
+                          }`}
+                        >
+                          {msg.role === "assistant" && (
+                            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                              <Bot className="w-4 h-4 text-primary" />
+                            </div>
+                          )}
+
+                          <div
+                            className={`rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words transition-shadow ${
+                              msg.role === "user"
+                                ? "max-w-[82%] sm:max-w-[75%] bg-primary text-primary-foreground rounded-br-md shadow-sm"
+                                : "max-w-[90%] sm:max-w-[85%] bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 border border-slate-200/70 dark:border-zinc-800 rounded-bl-md"
+                            }`}
+                          >
+                            <div>{displayContent}</div>
+                            {msg.role === "assistant" && !isStreamingThis && (
+                              <>
+                                {(msg.model || msg.mode || msg.content) && (
+                                  <div className="mt-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 dark:text-zinc-500">
+                                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                      {msg.model && <span>{msg.model}</span>}
+                                      {msg.mode && (
+                                        <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-medium uppercase">
+                                          {msg.mode === "rag" && msg.retrievalMode
+                                            ? `RAG · ${msg.retrievalMode}`
+                                            : msg.mode === "kg"
+                                              ? "KG · Neo4j"
+                                              : "LLM Only"}
+                                        </span>
+                                      )}
+                                      {msg.abstained && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-medium">
+                                          Abstained
+                                        </span>
+                                      )}
+                                      {msg.traceData?.fallbackUsed && (
+                                        <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-medium">
+                                          KG fallback
+                                        </span>
+                                      )}
+                                      {Array.isArray(msg.sources) && msg.sources.length > 0 && (
+                                        <span className="truncate max-w-full">
+                                          Sources:{" "}
+                                          {msg.sources
+                                            .slice(0, 3)
+                                            .map((source) => sourceLabel(source))
+                                            .join(", ")}
+                                          {msg.sources.length > 3 ? ` +${msg.sources.length - 3}` : ""}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyMessage(msg.content, idx)}
+                                      aria-label="Copy response"
+                                      className="inline-flex items-center gap-1 opacity-70 sm:opacity-0 group-hover/msg:opacity-100 focus:opacity-100 hover:text-slate-700 dark:hover:text-zinc-200 transition-opacity shrink-0"
+                                    >
+                                      {copiedIdx === idx ? (
+                                        <>
+                                          <Check className="w-3 h-3 text-emerald-500" />
+                                          <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Copy className="w-3 h-3" />
+                                          <span>Copy</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+                                )}
+                                <TracePanel traceData={msg.traceData} />
+                              </>
+                            )}
+                          </div>
+
+                          {msg.role === "user" && (
+                            <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-zinc-700 flex items-center justify-center shrink-0 mt-0.5">
+                              <User className="w-4 h-4 text-white" />
+                            </div>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <AnimatePresence>
+                {loading && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.2, ease: smoothEase }}
+                    className="flex gap-3 justify-start"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                       <Bot className="w-4 h-4 text-primary" />
                     </div>
-                  )}
-
-                  <div
-                    className={`rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words ${
-                      msg.role === "user"
-                        ? "max-w-[82%] sm:max-w-[75%] bg-primary text-primary-foreground rounded-br-md shadow-sm"
-                        : "max-w-[90%] sm:max-w-[85%] bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 border border-slate-200/70 dark:border-zinc-800 rounded-bl-md"
-                    }`}
-                  >
-                    <div>{msg.content}</div>
-                    {msg.role === "assistant" && (msg.model || msg.mode) && (
-                      <div className="mt-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800 flex flex-wrap items-center gap-2 text-[10px] text-slate-400 dark:text-zinc-500">
-                        {msg.model && <span>{msg.model}</span>}
-                        {msg.mode && (
-                          <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-medium uppercase">
-                            {msg.mode === "rag" && msg.retrievalMode
-                              ? `RAG · ${msg.retrievalMode}`
-                              : msg.mode === "kg"
-                                ? "KG · Neo4j"
-                                : "LLM Only"}
-                          </span>
-                        )}
-                        {msg.abstained && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-medium">
-                            Abstained
-                          </span>
-                        )}
-                        {msg.traceData?.fallbackUsed && (
-                          <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-medium">
-                            KG fallback
-                          </span>
-                        )}
-                        {Array.isArray(msg.sources) && msg.sources.length > 0 && (
-                          <span className="truncate max-w-full">
-                            Sources:{" "}
-                            {msg.sources
-                              .slice(0, 3)
-                              .map((source) => sourceLabel(source))
-                              .join(", ")}
-                            {msg.sources.length > 3 ? ` +${msg.sources.length - 3}` : ""}
-                          </span>
-                        )}
+                    <div className="bg-slate-50 dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2.5">
+                      <div className="flex items-center gap-1" aria-hidden="true">
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary/80 animate-bounce [animation-delay:-0.3s]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary/80 animate-bounce [animation-delay:-0.15s]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary/80 animate-bounce" />
                       </div>
-                    )}
-                    {msg.role === "assistant" && <TracePanel traceData={msg.traceData} />}
-                  </div>
-
-                  {msg.role === "user" && (
-                    <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-zinc-700 flex items-center justify-center shrink-0 mt-0.5">
-                      <User className="w-4 h-4 text-white" />
+                      <span className="text-[13px] text-slate-500 dark:text-zinc-400">
+                        {t("ai_chat_thinking")}
+                      </span>
                     </div>
-                  )}
-                </div>
-              ))
-            )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-            {loading && (
-              <div className="flex gap-3 justify-start">
-                <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <Bot className="w-4 h-4 text-primary" />
-                </div>
-                <div className="bg-slate-50 dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2.5">
-                  <Loader2 className="w-4 h-4 text-primary animate-spin" />
-                  <span className="text-[13px] text-slate-500 dark:text-zinc-400">
-                    {t("ai_chat_thinking")}
-                  </span>
-                </div>
-              </div>
-            )}
+              <div ref={messagesEndRef} />
+            </div>
 
-            <div ref={messagesEndRef} />
+            <AnimatePresence>
+              {showScrollBottom && (
+                <motion.button
+                  type="button"
+                  onClick={() => scrollToBottom("smooth")}
+                  aria-label="Scroll to bottom"
+                  initial={{ opacity: 0, y: 8, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.9 }}
+                  transition={{ duration: 0.18, ease: smoothEase }}
+                  className="absolute bottom-3 end-5 z-10 w-9 h-9 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-slate-200 dark:border-zinc-700 shadow-md flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white transition-colors"
+                >
+                  <ArrowDown className="w-4 h-4" />
+                </motion.button>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Error Alert */}
-          {error && (
-            <div className="shrink-0 mx-4 sm:mx-6 mb-3 px-4 py-2.5 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/90 dark:bg-red-950/30 text-red-700 dark:text-red-300 flex items-center justify-between gap-3 text-xs sm:text-sm">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span className="break-words">{error}</span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {lastFailedMessage && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleRetry}
-                    disabled={loading}
-                    className="h-7 px-2.5 text-xs border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/40"
-                  >
-                    <RefreshCw className="w-3 h-3 mr-1" />
-                    {t("ai_chat_retry")}
-                  </Button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setError(null)}
-                  aria-label="Dismiss error"
-                  className="p-1 rounded-md hover:bg-red-100 dark:hover:bg-red-900/40"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: "auto" }}
+                exit={{ opacity: 0, y: 6, height: 0 }}
+                transition={{ duration: 0.2, ease: smoothEase }}
+                className="shrink-0 overflow-hidden"
+              >
+                <div className="mx-4 sm:mx-6 mb-3 px-4 py-2.5 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/90 dark:bg-red-950/30 text-red-700 dark:text-red-300 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span className="break-words">{error}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {lastFailedMessage && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleRetry}
+                        disabled={loading}
+                        className="h-7 px-2.5 text-xs border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/40"
+                      >
+                        <RefreshCw className="w-3 h-3 mr-1" />
+                        {t("ai_chat_retry")}
+                      </Button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setError(null)}
+                      aria-label="Dismiss error"
+                      className="p-1 rounded-md hover:bg-red-100 dark:hover:bg-red-900/40"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Input Bar */}
           <div className="shrink-0 border-t border-slate-100 dark:border-zinc-800 px-4 sm:px-6 pt-3 pb-3 bg-white dark:bg-zinc-950">
@@ -1509,13 +1739,13 @@ export default function AIChat({ embedded = false }) {
                 placeholder={t("ai_chat_placeholder")}
                 disabled={loading}
                 maxLength={4000}
-                className="flex-1 min-h-[46px] max-h-36 resize-none bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-[13.5px] text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all disabled:opacity-50"
+                className="flex-1 min-h-[46px] max-h-36 overflow-y-auto resize-none bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-[13.5px] leading-snug text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-[border-color,box-shadow,height] duration-150 disabled:opacity-50"
               />
               <Button
                 type="submit"
                 disabled={!input.trim() || loading}
                 aria-label={t("ai_chat_send")}
-                className="h-[46px] w-[46px] rounded-xl shrink-0 p-0"
+                className="h-[46px] w-[46px] rounded-xl shrink-0 p-0 transition-transform active:scale-95"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

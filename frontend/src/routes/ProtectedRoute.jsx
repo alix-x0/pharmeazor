@@ -15,7 +15,7 @@ function ProtectedRoute({ children }) {
 
     if (isTokenExpired(refresh)) {
         localStorage.clear();
-        return <Navigate to="/login" />
+        return <Navigate to="/" />
     } else {
         return children;
     }

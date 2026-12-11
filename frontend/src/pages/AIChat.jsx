@@ -492,6 +492,7 @@ function TracePanel({ traceData }) {
   const chains = asArray(traceData.chains);
   const conflicts = [...asArray(traceData.conflicts), ...asArray(traceData.chainConflicts)];
   const numeric = asObject(traceData.numericVerification);
+  const hasNumericVerification = Object.keys(numeric).length > 0;
   const numericStatus = numeric.blocked
     ? "blocked"
     : numeric.verified
@@ -778,7 +779,7 @@ function TracePanel({ traceData }) {
         <TraceSection
           title="Numeric verification"
           icon={numericStatus === "blocked" ? ShieldAlert : ShieldCheck}
-          empty={!traceData.numericVerification}
+          empty={!hasNumericVerification}
           emptyText="No numeric verification was returned."
         >
           <div className="space-y-1">
@@ -840,7 +841,7 @@ export default function AIChat({ embedded = false }) {
     } catch {
       // Ignore storage errors
     }
-    return "rag";
+    return "kg";
   });
   const [ragMode, setRagMode] = useState(() => {
     try {

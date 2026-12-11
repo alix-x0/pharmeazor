@@ -401,6 +401,17 @@ def ask_ai_question(
             )
         except requests.exceptions.Timeout:
             logger.warning("ai_api ask request timed out (%s) after %.1fs", endpoint, cfg["timeout"])
+            if norm_mode == "llm_only" and cfg["api_key"]:
+                fallback = generate_ai_chat_reply(message=cleaned_message)
+                return {
+                    **fallback,
+                    "answer": fallback["reply"],
+                    "mode": "llm_only",
+                    "retrieval_mode": "groq_direct_fallback",
+                    "abstained": False,
+                    "sources": [],
+                    "fallback_used": True,
+                }
             last_error = AIChatServiceError(
                 message="The AI service took too long to respond. Please try again.",
                 status_code=504,
@@ -409,6 +420,17 @@ def ask_ai_question(
             continue
         except requests.exceptions.RequestException as exc:
             logger.warning("ai_api ask connection error (%s): %s", endpoint, type(exc).__name__)
+            if norm_mode == "llm_only" and cfg["api_key"]:
+                fallback = generate_ai_chat_reply(message=cleaned_message)
+                return {
+                    **fallback,
+                    "answer": fallback["reply"],
+                    "mode": "llm_only",
+                    "retrieval_mode": "groq_direct_fallback",
+                    "abstained": False,
+                    "sources": [],
+                    "fallback_used": True,
+                }
             last_error = AIChatServiceError(
                 message=f"Cannot connect to ai_api at {fastapi_base}. Make sure FastAPI (port 8001) is running.",
                 status_code=503,

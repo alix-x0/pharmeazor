@@ -376,3 +376,27 @@ class AIAskAPITests(APITestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.data["error_code"], "ai_api_unreachable")
         self.assertEqual(mock_post.call_count, 2)
+
+    @override_settings(FASTAPI_BASE="http://localhost:8001", GROQ_API_KEY="gsk_test_key")
+    @patch("apis.services.ai_chat_service.requests.post")
+    def test_ai_ask_llm_only_falls_back_to_groq_when_ai_api_unreachable(self, mock_post):
+        mock_post.side_effect = [
+            requests.exceptions.ConnectionError("Connection refused"),
+            _mock_response(
+                status_code=200,
+                json_data={
+                    "model": "openai/gpt-oss-120b",
+                    "choices": [{"message": {"role": "assistant", "content": "Direct Groq reply."}}],
+                    "usage": {"total_tokens": 25},
+                },
+            ),
+        ]
+        response = self.client.post(
+            "/api/ai/ask/",
+            {"message": "Hello", "mode": "llm_only"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["answer"], "Direct Groq reply.")
+        self.assertEqual(response.data["retrieval_mode"], "groq_direct_fallback")
+        self.assertTrue(response.data["fallback_used"])

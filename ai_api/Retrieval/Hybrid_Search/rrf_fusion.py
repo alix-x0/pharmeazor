@@ -1,7 +1,10 @@
+import logging
 from dataclasses import replace
 from typing import Dict, List, Optional, Sequence
 
 from ai_api.Retrieval.base import BaseRetriever, SearchHit, SearchQuery
+
+logger = logging.getLogger(__name__)
 
 
 def document_key(hit: SearchHit) -> str:
@@ -93,16 +96,32 @@ class RRFFusion(BaseRetriever):
         fused: Dict[str, float] = {}
         best_hit: Dict[str, SearchHit] = {}
         best_rank: Dict[str, int] = {}
+        successful_retrievers = 0
+        last_error: Optional[Exception] = None
 
         for retriever, weight in zip(self.retrievers, self.weights):
             if weight == 0.0:
                 continue
 
+            try:
+                hits = retriever.search(candidate_query)
+            except Exception as exc:
+                logger.warning(
+                    "RRF sub-retriever '%s' failed (%s: %s); skipping it.",
+                    getattr(retriever, "name", type(retriever).__name__),
+                    type(exc).__name__,
+                    exc,
+                )
+                last_error = exc
+                continue
+
+            successful_retrievers += 1
+
             # Deduplicate within a single ranked list: a document contributes
             # only its best-ranked chunk to that list's RRF score. This avoids
             # one document flooding the pool with several chunks.
             seen_in_list: set[str] = set()
-            for hit in retriever.search(candidate_query):
+            for hit in hits:
                 key = self._key(hit)
                 if key in seen_in_list:
                     continue
@@ -115,6 +134,9 @@ class RRFFusion(BaseRetriever):
                     best_hit[key] = hit
                 if key not in best_rank or hit.rank < best_rank[key]:
                     best_rank[key] = hit.rank
+
+        if successful_retrievers == 0 and last_error is not None:
+            raise last_error
 
         ordered = sorted(
             fused,

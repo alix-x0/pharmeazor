@@ -1266,10 +1266,10 @@
         },
         "graphrag_rules": {
           "configuration": "graphrag_rules",
-          "answer": "Aucun des faits fournis ne porte sur l’utilisation de l'ibuprofène pendant la grossesse, il n'est donc pas possible de répondre à la question avec les informations disponibles.",
-          "raw_answer": "Aucun des faits fournis ne porte sur l’utilisation de l'ibuprofène pendant la grossesse, il n'est donc pas possible de répondre à la question avec les informations disponibles.",
+          "answer": "Vérification numérique échouée : les valeurs suivantes ne figurent pas dans les passages cités et ont été bloquées (28 semaines, 400 mg, 400). Veuillez consulter directement la notice officielle.\n\nSources utilisées :\n- [SOURCE: 02_ibuprofene/4_4/005_spedifen-200-mg-comprime.json]\n- [SOURCE: 02_ibuprofene/4_4/011_ibuprofene-eg-400-mg-comprime-pellicule.json]\n- [SOURCE: 02_ibuprofene/4_4/017_ibuprofene-zf-400-mg-comprime-pellicule.json]\n- [SOURCE: 02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json]\n- [SOURCE: 02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json]\n- [SOURCE: 02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json]",
+          "raw_answer": "L'ibuprofène est un anti‑inflammatoire non stéroïdien identifié sous le code ATC M01ae01. Aucun des faits fournis ne mentionne son usage pendant la grossesse, ni de contre‑indication spécifique à la grossesse de 28 semaines. Par conséquent, les informations disponibles ne permettent pas de donner une recommandation précise concernant la prise d'ibuprofène 400 mg chez cette patiente. [SOURCE: 02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json]",
           "abstained": false,
-          "latency_seconds": 28.015,
+          "latency_seconds": 33.326,
           "model": null,
           "usage": null,
           "retrieved_sources": [
@@ -1873,24 +1873,69 @@
               "dropped": 0
             },
             "NUMERIC_VERIFY": {
-              "claims": 0,
-              "unverified": 0,
-              "blocked": 0
+              "claims": 3,
+              "unverified": 3,
+              "blocked": 1
             }
           },
           "prompt": "Question : Une femme enceinte de 28 semaines d'aménorrhée demande de l'ibuprofène 400 mg pour une douleur dentaire. Que répondre ?\n\nFAITS AUTORISÉS — utilisé UNIQUEMENT ces faits, aucune connaissance externe :\n[{\"subject\": \"Ibuprofène\", \"relation\": \"HAS_ATC_CODE\", \"object\": \"M01ae01\", \"description\": \"Ibuprofène — code ATC M01ae01\", \"source_doc\": \"02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json\", \"source_authority\": 1, \"severity\": null}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Mifamurtide\", \"description\": \"+ Mifamurtide : Aux doses élevées d’AINS, risque de moindre efficacité du mifamurtide. (Voir rubrique 4.4).\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Autres ains\", \"description\": \"+ Autres AINS : Majoration du risque ulcérogène et hémorragique digestif.\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Acide acétylsalicylique\", \"description\": \"+ Acide acétylsalicylique : Majoration du risque ulcérogène et hémorragique digestif. Des données expérimentales suggèrent que l'ibuprofène peut inhiber de façon compétitive l'effet antiagrégant plaqu...\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Anticoagulants oraux\", \"description\": \"+ Anticoagulants oraux : Augmentation du risque hémorragique de l’anticoagulant oral (agression de la muqueuse gastro-duodénale par les AINS). Les AINS sont susceptibles de majorer les effets des anti...\", \"source_doc\": \"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Héparines (doses curatives et/ou sujet âgé)\", \"description\": \"+ Héparines (doses curatives et/ou sujet âgé) : Augmentation du risque hémorragique (agression de la muqueuse gastro-duodénale par les AINS). Si l'association ne peut être évitée, surveillance cliniqu...\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Lithium\", \"description\": \"+ Lithium : Augmentation de la lithémie pouvant atteindre des valeurs toxiques (diminution de l'excrétion rénale de lithium). Si l’association ne peut être évitée, surveiller étroitement la lithémie e...\", \"source_doc\": \"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Méthotrexate utilisé à des doses supérieures à 20 mg/semaine\", \"description\": \"+ Méthotrexate (utilisé à des doses supérieures à 20 mg/semaine) : Augmentation de la toxicité hématologique du méthotrexate (diminution de la clairance rénale du méthotrexate par les anti-inflammatoi...\", \"source_doc\": \"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Kétoprofène et méthotrexate à des doses supérieures à 20 mg/semaine\", \"description\": \"+ Kétoprofène et méthotrexate à des doses supérieures à 20 mg/semaine : Augmentation de la toxicité hématologique du méthotrexate (diminution de la clairance rénale du méthotrexate par les anti-inflam...\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Pémétrexed, en cas de fonction rénale faible à modérée\", \"description\": \"+ Pémétrexed (en cas de fonction rénale faible à modérée) : Risque de majoration de la toxicité du pémétrexed (diminution de la clairance rénale par les AINS).\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Nicorandil\", \"description\": \"+ Nicorandil : Majoration du risque ulcérogène et hémorragique digestif.\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Ciclosporine, tacrolimus\", \"description\": \"+ Ciclosporine, tacrolimus : Risque d'addition des effets néphrotoxiques, notamment chez le sujet âgé. Surveiller la fonction rénale en début de traitement par l'AINS.\", \"source_doc\": \"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Diurétiques\", \"description\": \"+ Diurétiques : Insuffisance rénale aiguë chez le patient à risque (âgé, déshydraté, sous diurétiques, avec une fonction rénale altérée) par diminution de la filtration glomérulaire (inhibition des pr...\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Antagonistes de l'angiotensine ii (aiia)\", \"description\": \"+ Antagonistes de l'angiotensine II (AIIA) : Insuffisance rénale aiguë chez le patient à risque (sujet âgé, déshydratation, traitement associé avec diurétiques, altération de la fonction rénale) par d...\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Inhibiteurs de l'enzyme de conversion (iec)\", \"description\": \"+ Inhibiteurs de l'enzyme de conversion (IEC) : Insuffisance rénale aiguë chez le patient à risque (âgé, déshydraté, sous diurétiques, avec une fonction rénale altérée) par diminution de la filtration...\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Méthotrexate utilisé à des doses inférieures ou égales à 20 mg/semaine\", \"description\": \"+ Méthotrexate (utilisé à des doses inférieures ou égales à 20 mg/semaine) : Augmentation de la toxicité hématologique du méthotrexate (diminution de la clairance rénale du méthotrexate par les anti-i...\", \"source_doc\": \"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Pémétrexed (en cas de fonction rénale normale)\", \"description\": \"+ Pémétrexed (en cas de fonction rénale normale) : Risque de majoration de la toxicité du pémétrexed (diminution de la clairance rénale par les AINS). Surveillance biologique de la fonction rénale.\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Tenofovir disoproxil\", \"description\": \"+ Ténofovir disoproxil : Risque de majoration de la néphrotoxicité du ténofovir. En cas d’association, surveiller la fonction rénale.\", \"source_doc\": \"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Cobimétinib\", \"description\": \"+ Cobimetinib : Augmentation du risque hémorragique. Surveillance clinique.\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}, {\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Antiagrégants plaquettaires\", \"description\": \"+ Antiagrégants plaquettaires : Augmentation du risque d'hémorragie gastro-intestinale (voir rubrique 4.4).\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}]\n\nCHAÎNES MULTI-ÉTAPES :\n[{\"start\": \"Ibuprofène\", \"end\": \"M01ae01\", \"num_hops\": 1, \"summary\": \"Ibuprofène -[HAS_ATC_CODE]-> M01ae01\", \"sources\": [\"02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json\"], \"severities\": [], \"weakest_authority\": 1, \"hops\": [{\"subject\": \"Ibuprofène\", \"relation\": \"HAS_ATC_CODE\", \"object\": \"M01ae01\", \"description\": \"Ibuprofène — code ATC M01ae01\", \"source_doc\": \"02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json\", \"source_authority\": 1, \"severity\": null}]}, {\"start\": \"Ibuprofène\", \"end\": \"Mifamurtide\", \"num_hops\": 1, \"summary\": \"Ibuprofène -[INTERACTS_WITH]-> Mifamurtide\", \"sources\": [\"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\"], \"severities\": [\"PRECAUTION_D_EMPLOI\"], \"weakest_authority\": 3, \"hops\": [{\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Mifamurtide\", \"description\": \"+ Mifamurtide : Aux doses élevées d’AINS, risque de moindre efficacité du mifamurtide. (Voir rubrique 4.4).\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}]}, {\"start\": \"Ibuprofène\", \"end\": \"Autres ains\", \"num_hops\": 1, \"summary\": \"Ibuprofène -[INTERACTS_WITH]-> Autres ains\", \"sources\": [\"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\"], \"severities\": [\"PRECAUTION_D_EMPLOI\"], \"weakest_authority\": 3, \"hops\": [{\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Autres ains\", \"description\": \"+ Autres AINS : Majoration du risque ulcérogène et hémorragique digestif.\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}]}, {\"start\": \"Ibuprofène\", \"end\": \"Acide acétylsalicylique\", \"num_hops\": 1, \"summary\": \"Ibuprofène -[INTERACTS_WITH]-> Acide acétylsalicylique\", \"sources\": [\"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\"], \"severities\": [\"PRECAUTION_D_EMPLOI\"], \"weakest_authority\": 3, \"hops\": [{\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Acide acétylsalicylique\", \"description\": \"+ Acide acétylsalicylique : Majoration du risque ulcérogène et hémorragique digestif. Des données expérimentales suggèrent que l'ibuprofène peut inhiber de façon compétitive l'effet antiagrégant plaqu...\", \"source_doc\": \"02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}]}, {\"start\": \"Ibuprofène\", \"end\": \"Anticoagulants oraux\", \"num_hops\": 1, \"summary\": \"Ibuprofène -[INTERACTS_WITH]-> Anticoagulants oraux\", \"sources\": [\"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\"], \"severities\": [\"PRECAUTION_D_EMPLOI\"], \"weakest_authority\": 3, \"hops\": [{\"subject\": \"Ibuprofène\", \"relation\": \"INTERACTS_WITH\", \"object\": \"Anticoagulants oraux\", \"description\": \"+ Anticoagulants oraux : Augmentation du risque hémorragique de l’anticoagulant oral (agression de la muqueuse gastro-duodénale par les AINS). Les AINS sont susceptibles de majorer les effets des anti...\", \"source_doc\": \"02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json\", \"source_authority\": 3, \"severity\": \"PRECAUTION_D_EMPLOI\"}]}]\n\nCONFLITS DÉTECTÉS :\n[]\n\nCONFLITS DE CHAÎNES :\n[]\n\nABSTENTION : False (aucune)\n\nINSTRUCTIONS :\n1. Réponds uniquement à partir des FAITS et des CHAÎNES MULTI-ÉTAPES ci-dessus. Zéro connaissance médicale externe.\n2. Préserve les conditions attachées à HAS_POSOLOGY / HAS_MAX_DOSE et le niveau de gravité des interactions.\n3. Dans le champ `answer`, chaque phrase appuyée sur un fait doit se terminer par un marqueur `[SOURCE: <source_doc>]` reprenant exactement le champ `source_doc` du fait utilisé. N'invente jamais de source.\n4. Si un CONFLIT ou un CONFLIT DE CHAÎNES concerne la question, signale-le explicitement.\n5. Si ABSTENTION = true, refuse de répondre et explique pourquoi.\n6. Réponds en JSON strict, sans texte autour :\n   {\"answer\": \"... [SOURCE: dossier/fichier.json]\", \"sources\": [\"...\"], \"abstained\": false}\n",
           "citations": {
-            "citation_count": 0,
-            "valid_indices": [],
-            "invalid_indices": [],
-            "cited_sources": [],
-            "citation_precision": null
+            "cited": true,
+            "citations": [
+              "02_ibuprofene/4_4/005_spedifen-200-mg-comprime.json",
+              "02_ibuprofene/4_4/011_ibuprofene-eg-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/017_ibuprofene-zf-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json"
+            ],
+            "valid": [
+              "02_ibuprofene/4_4/005_spedifen-200-mg-comprime.json",
+              "02_ibuprofene/4_4/011_ibuprofene-eg-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/017_ibuprofene-zf-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json"
+            ],
+            "invalid": [],
+            "citation_count": 6,
+            "repaired": true
+          },
+          "citation_audit": {
+            "cited": true,
+            "citations": [
+              "02_ibuprofene/4_4/005_spedifen-200-mg-comprime.json",
+              "02_ibuprofene/4_4/011_ibuprofene-eg-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/017_ibuprofene-zf-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json"
+            ],
+            "valid": [
+              "02_ibuprofene/4_4/005_spedifen-200-mg-comprime.json",
+              "02_ibuprofene/4_4/011_ibuprofene-eg-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/017_ibuprofene-zf-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/025_ibuprofene-biogaran-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/033_ibuprofene-teva-conseil-400-mg-comprime-pellicule.json",
+              "02_ibuprofene/4_4/034_ibuprofene-teva-conseil-400-mg-comprime-pellicule-notice.json"
+            ],
+            "invalid": [],
+            "citation_count": 6,
+            "repaired": true
           },
           "numeric": {
-            "verified": true,
-            "blocked": false,
-            "claims": [],
-            "unverified": []
+            "verified": false,
+            "blocked": true,
+            "claims": [
+              "28 semaines",
+              "400 mg",
+              "400"
+            ],
+            "unverified": [
+              "28 semaines",
+              "400 mg",
+              "400"
+            ]
           },
           "graph": {
             "reason": null,
@@ -1906,7 +1951,7 @@
           },
           "judge": {
             "label": "false",
-            "rationale": "The candidate provides no relevant clinical information and fails to state the contraindication and risks, contradicting the reference answer.",
+            "rationale": "The candidate fails to mention the contraindication after 24 weeks, fetal and neonatal risks, and does not refuse dispensing or refer to a physician, contradicting the reference.",
             "source": "llm_judge",
             "model": "openai/gpt-oss-120b",
             "attempt": 1

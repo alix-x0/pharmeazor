@@ -1063,6 +1063,8 @@ export default function AIChat({ embedded = false }) {
       setActiveSessionId(targetSessionId);
     }
 
+    const historyBeforeSend = activeSession?.messages || [];
+
     if (!retryMode) {
       upsertSessionMessages(
         targetSessionId,
@@ -1094,7 +1096,9 @@ export default function AIChat({ embedded = false }) {
         data?.retrieval_mode ||
         data?.retriever_name ||
         (chatMode === "rag" ? data?.mode || ragMode : chatMode);
-      const newIndex = historyBeforeSend.length + 1;
+      const newIndex = retryMode
+        ? historyBeforeSend.length
+        : historyBeforeSend.length + 1;
 
       upsertSessionMessages(
         targetSessionId,

@@ -100,9 +100,12 @@ def get_graph_storage() -> Any:
 
 @app.on_event("shutdown")
 def close_graph_storage() -> None:
-    """Release the Neo4j driver pool if a KG endpoint initialized it."""
+    """Release the Neo4j driver pool and shared Qdrant clients on shutdown."""
     if _graph_storage is not None:
         _graph_storage.close()
+    from ai_api.Retrieval.vector_search.vector_store import close_all_clients
+
+    close_all_clients()
 
 QUESTION_PAGE = """<!doctype html>
 <html lang="en">
@@ -547,6 +550,201 @@ def graph_entity(entity_id: str) -> Dict[str, Any]:
     if entity is None:
         raise HTTPException(status_code=404, detail=f"Graph entity '{entity_id}' was not found.")
     return entity.to_dict()
+
+
+class InteractionAnalyzeRequest(BaseModel):
+    drugs: List[str] = Field(min_length=2)
+    user_role: str = "patient"
+
+
+@app.post("/api/v1/interactions/analyze")
+def analyze_drug_interactions(body: InteractionAnalyzeRequest) -> Dict[str, Any]:
+    """Analyze pairwise drug-drug interactions strictly grounded in the Neo4j Knowledge Graph."""
+    import json
+    from itertools import combinations
+    from ai_api.Augmentation.ask_orchestrator import (
+        _extract_keywords,
+        _fetch_subgraph,
+        _open_driver,
+        _resolve_entities,
+    )
+    from ai_api.Augmentation.inference_rules import apply_rules, collect_versions
+
+    clean_drugs = [d.strip() for d in body.drugs if d and d.strip()]
+    if len(clean_drugs) < 2:
+        raise HTTPException(status_code=400, detail="At least two medications are required.")
+
+    if not settings.GROQ_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="GROQ_API_KEY is not configured. Set it in ai_api/.env.",
+        )
+
+    level_colors = {
+        "DANGER": "#ef4444",
+        "CAUTION": "#f59e0b",
+        "SAFE": "#10b981",
+        "UNKNOWN": "#64748b",
+    }
+
+    driver = _open_driver()
+    explained_pairs: List[Dict[str, Any]] = []
+    try:
+        for drug_a, drug_b in combinations(clean_drugs, 2):
+            kw_a = _extract_keywords(drug_a) or [drug_a.lower()]
+            kw_b = _extract_keywords(drug_b) or [drug_b.lower()]
+            entities_a = _resolve_entities(driver, kw_a)
+            entities_b = _resolve_entities(driver, kw_b)
+
+            # Deduplicate resolved entities
+            seen_ids: set[str] = set()
+            pair_entities: List[Dict[str, Any]] = []
+            for ent in entities_a + entities_b:
+                eid = str(ent.get("id") or ent.get("name") or "")
+                if eid and eid not in seen_ids:
+                    seen_ids.add(eid)
+                    pair_entities.append(ent)
+
+            names_a = {str(e.get("name", "")).casefold() for e in entities_a} | {drug_a.casefold()}
+            names_b = {str(e.get("name", "")).casefold() for e in entities_b} | {drug_b.casefold()}
+
+            kept_facts: List[Dict[str, Any]] = []
+            if pair_entities:
+                rows, _ = _fetch_subgraph(driver, [e["id"] for e in pair_entities])
+                rule_res = apply_rules(rows, pair_entities)
+                all_kept = rule_res.get("kept", [])
+
+                # Prefer direct interaction/contraindication/precaution facts linking A and B
+                interaction_rels = {"INTERACTS_WITH", "CONTRAINDICATED_FOR", "REQUIRES_PRECAUTION_FOR"}
+                cross_facts = [
+                    f for f in all_kept
+                    if (
+                        (str(f.get("subject", "")).casefold() in names_a and str(f.get("object", "")).casefold() in names_b)
+                        or (str(f.get("subject", "")).casefold() in names_b and str(f.get("object", "")).casefold() in names_a)
+                    )
+                ]
+                rel_facts = [
+                    f for f in all_kept
+                    if f.get("relation") in interaction_rels
+                ]
+                kept_facts = cross_facts or rel_facts
+
+            if not kept_facts:
+                explained_pairs.append({
+                    "drug_a": drug_a,
+                    "drug_b": drug_b,
+                    "level": "UNKNOWN",
+                    "color": level_colors["UNKNOWN"],
+                    "grounded_in_kg": False,
+                    "sources": [],
+                    "versions": [],
+                    "darija_risk_label": "غير متوفر في قاعدة المعرفة",
+                    "darija_explanation": (
+                        f"ما لقيناش دليل مسجل في قاعدة المعرفة (Neo4j KG) على تفاعل بين {drug_a} و {drug_b}. "
+                        "يُرجى استشارة الصيدلي أو الطبيب."
+                    ),
+                    "french_explanation": (
+                        f"Aucune interaction documentée entre {drug_a} et {drug_b} n'a été trouvée "
+                        "dans le graphe de connaissances (Neo4j KG). Veuillez consulter un pharmacien ou un médecin."
+                    ),
+                    "medical_explanation": (
+                        f"No documented interaction between {drug_a} and {drug_b} was found in the "
+                        "Neo4j Knowledge Graph. Please consult a pharmacist or physician."
+                    ),
+                })
+                continue
+
+            evidence_lines = []
+            sources_list: List[Dict[str, Any]] = []
+            seen_docs: set[str] = set()
+            for idx, fact in enumerate(kept_facts[:20], start=1):
+                src_doc = fact.get("source_doc") or "Unknown"
+                evidence_lines.append(
+                    f"[{idx}] {fact.get('subject')} -[{fact.get('relation')}]-> {fact.get('object')} "
+                    f"| severity={fact.get('severity') or 'N/A'} "
+                    f"| source={src_doc} | authority={fact.get('source_authority') or 'N/A'} "
+                    f"| details={fact.get('description') or ''}"
+                )
+                if src_doc not in seen_docs:
+                    seen_docs.add(src_doc)
+                    sources_list.append({
+                        "source_doc": src_doc,
+                        "source_authority": fact.get("source_authority"),
+                        "collection_date": fact.get("collection_date"),
+                        "version_id": fact.get("version_id"),
+                        "relation": fact.get("relation"),
+                        "severity": fact.get("severity"),
+                    })
+
+            kg_context = "\n".join(evidence_lines)
+            versions = collect_versions(kept_facts)
+
+            prompt = (
+                f"Evaluate the interaction between '{drug_a}' and '{drug_b}' strictly using ONLY "
+                f"the Knowledge Graph facts below. Do NOT invent facts outside these passages.\n"
+                f"User role: {body.user_role}.\n\n"
+                f"KNOWLEDGE GRAPH EVIDENCE:\n{kg_context}\n\n"
+                "Return ONLY valid JSON with these exact keys:\n"
+                '{"level": "DANGER"|"CAUTION"|"SAFE", '
+                '"darija_risk_label": "short Arabic/Darija risk label", '
+                '"darija_explanation": "clear explanation in Algerian Darija (Arabic script) grounded in the evidence", '
+                '"french_explanation": "clear explanation in French grounded in the evidence", '
+                '"medical_explanation": "clear clinical explanation in English grounded in the evidence"}'
+            )
+
+            try:
+                with OpenAI(
+                    api_key=settings.GROQ_API_KEY,
+                    base_url=settings.GROQ_BASE_URL,
+                    timeout=30.0,
+                ) as client:
+                    resp = client.chat.completions.create(
+                        model=settings.GROQ_MODEL,
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": (
+                                    "You are a clinical pharmacology assistant. Output ONLY valid JSON grounded "
+                                    "strictly in the provided Knowledge Graph evidence. Classify major/contraindicated "
+                                    "interactions as DANGER, moderate/precaution as CAUTION, and safe/no interaction as SAFE."
+                                ),
+                            },
+                            {"role": "user", "content": prompt},
+                        ],
+                        temperature=0.1,
+                    )
+                raw_content = (resp.choices[0].message.content or "").strip()
+                if raw_content.startswith("```"):
+                    raw_content = raw_content.strip("`").lstrip("json").strip()
+                parsed = json.loads(raw_content)
+            except Exception as exc:
+                logger.warning("Interaction analysis failed for %s + %s: %s", drug_a, drug_b, exc)
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Interaction analysis failed for {drug_a} and {drug_b}: {exc}",
+                ) from exc
+
+            level = str(parsed.get("level", "CAUTION")).upper()
+            if level not in level_colors:
+                level = "CAUTION"
+
+            explained_pairs.append({
+                "drug_a": drug_a,
+                "drug_b": drug_b,
+                "level": level,
+                "color": level_colors[level],
+                "grounded_in_kg": True,
+                "sources": sources_list,
+                "versions": versions,
+                "darija_risk_label": parsed.get("darija_risk_label", ""),
+                "darija_explanation": parsed.get("darija_explanation", ""),
+                "french_explanation": parsed.get("french_explanation", ""),
+                "medical_explanation": parsed.get("medical_explanation", ""),
+            })
+    finally:
+        driver.close()
+
+    return {"explained_pairs": explained_pairs}
 
 
 from ai_api.Augmentation.ask_orchestrator import router as kg_reasoning_router

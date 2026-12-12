@@ -21,72 +21,104 @@ const MOCK_DRUGS = [
 
 const Interactions = () => {
     const { t } = useLanguage();
-    const [searchTerm, setSearchTerm] = useState("");
-    const [suggestions, setSuggestions] = useState([]);
-    const [selectedDrugs, setSelectedDrugs] = useState([]);
+    const [drug1Term, setDrug1Term] = useState("");
+    const [drug2Term, setDrug2Term] = useState("");
+    const [drug1Selected, setDrug1Selected] = useState(null);
+    const [drug2Selected, setDrug2Selected] = useState(null);
+    const [suggestions1, setSuggestions1] = useState([]);
+    const [suggestions2, setSuggestions2] = useState([]);
+    const [searching1, setSearching1] = useState(false);
+    const [searching2, setSearching2] = useState(false);
     const [results, setResults] = useState(null);
     const [analyzing, setAnalyzing] = useState(false);
-    const [searching, setSearching] = useState(false);
     const [analysisError, setAnalysisError] = useState(null);
     const [selectedLanguage, setSelectedLanguage] = useState("darija");
 
-    // Fetch drug suggestions from backend
+    const fetchDrugSuggestions = useCallback(async (query, excludeRegNum, setList, setBusy) => {
+        if (query.trim().length < 2) {
+            setList([]);
+            return;
+        }
+        setBusy(true);
+        try {
+            const response = await api.get(`/drugs/?search=${encodeURIComponent(query.trim())}`);
+            const resultsList = Array.isArray(response.data?.results) ? response.data.results : [];
+            const filtered = excludeRegNum
+                ? resultsList.filter(drug => drug.registration_number !== excludeRegNum)
+                : resultsList;
+            setList(filtered);
+        } catch (error) {
+            console.error("Error searching drugs:", error);
+            setList([]);
+        } finally {
+            setBusy(false);
+        }
+    }, []);
+
     useEffect(() => {
-        const fetchSuggestions = async () => {
-            if (searchTerm.trim().length < 2) {
-                setSuggestions([]);
-                return;
-            }
-
-            setSearching(true);
-            try {
-                const response = await api.get(`/drugs/?search=${encodeURIComponent(searchTerm.trim())}`);
-                // Ensure we don't suggest drugs already selected
-                const resultsList = Array.isArray(response.data?.results) ? response.data.results : [];
-                const filtered = resultsList.filter(
-                    drug => !selectedDrugs.find(sd => sd.registration_number === drug.registration_number)
-                );
-                setSuggestions(filtered);
-            } catch (error) {
-                console.error("Error searching drugs:", error);
-                setSuggestions([]);
-            } finally {
-                setSearching(false);
-            }
-        };
-
-        const timeoutId = setTimeout(fetchSuggestions, 300);
+        if (drug1Selected && (drug1Selected.brand_name || drug1Selected.generic_name) === drug1Term) {
+            setSuggestions1([]);
+            return;
+        }
+        const timeoutId = setTimeout(
+            () => fetchDrugSuggestions(drug1Term, drug2Selected?.registration_number, setSuggestions1, setSearching1),
+            300
+        );
         return () => clearTimeout(timeoutId);
-    }, [searchTerm, selectedDrugs]);
+    }, [drug1Term, drug1Selected, drug2Selected, fetchDrugSuggestions]);
 
-    const addDrug = (drug) => {
-        setSelectedDrugs([...selectedDrugs, drug]);
-        setSearchTerm("");
-        setSuggestions([]);
+    useEffect(() => {
+        if (drug2Selected && (drug2Selected.brand_name || drug2Selected.generic_name) === drug2Term) {
+            setSuggestions2([]);
+            return;
+        }
+        const timeoutId = setTimeout(
+            () => fetchDrugSuggestions(drug2Term, drug1Selected?.registration_number, setSuggestions2, setSearching2),
+            300
+        );
+        return () => clearTimeout(timeoutId);
+    }, [drug2Term, drug2Selected, drug1Selected, fetchDrugSuggestions]);
+
+    const selectDrug1 = (drug) => {
+        setDrug1Selected(drug);
+        setDrug1Term(drug.brand_name || drug.generic_name || "");
+        setSuggestions1([]);
         setResults(null);
     };
 
-    const removeDrug = (regNum) => {
-        setSelectedDrugs(selectedDrugs.filter(d => d.registration_number !== regNum));
+    const selectDrug2 = (drug) => {
+        setDrug2Selected(drug);
+        setDrug2Term(drug.brand_name || drug.generic_name || "");
+        setSuggestions2([]);
         setResults(null);
     };
+
+    const drugNamesReady = [
+        (drug1Selected?.brand_name || drug1Selected?.generic_name || drug1Term).trim(),
+        (drug2Selected?.brand_name || drug2Selected?.generic_name || drug2Term).trim(),
+    ].filter(Boolean);
+
+    const canAnalyze = drugNamesReady.length >= 2 &&
+        drugNamesReady[0].toLowerCase() !== drugNamesReady[1].toLowerCase();
 
     const analyzeInteractions = async () => {
-        if (selectedDrugs.length < 2) return;
+        if (!canAnalyze || analyzing) return;
 
         setAnalyzing(true);
         setAnalysisError(null);
         try {
-            // We only need the names for the analysis engine
-            const drugNames = selectedDrugs.map(d => d.brand_name || d.generic_name);
-            const response = await api.post("/interactions/analyze/", { 
-                drugs: drugNames,
+            const response = await api.post("/interactions/analyze/", {
+                drugs: drugNamesReady,
                 user_role: "patient"
             });
             setResults(response.data);
         } catch (error) {
             console.error("Error analyzing interactions:", error);
-            setAnalysisError(error?.response?.data?.error || t('analysis_failed') || "Analysis failed. Please make sure the backend is running.");
+            const translatedFallback = t('analysis_failed');
+            const fallbackMsg = translatedFallback && translatedFallback !== 'analysis_failed'
+                ? translatedFallback
+                : "Analysis failed. Please make sure both Django and ai_api are running.";
+            setAnalysisError(error?.response?.data?.error || error?.response?.data?.detail || fallbackMsg);
         } finally {
             setAnalyzing(false);
         }
@@ -155,29 +187,57 @@ const Interactions = () => {
                         </div>
 
                         {/* Content */}
-                        <div className="p-5">
-                            {/* Search Input */}
+                        <div className="p-5 space-y-4">
+                            {/* Medication 1 Input */}
                             <div className="relative group">
-                                <input
-                                    type="text"
-                                    placeholder={t('search_placeholder')}
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full pl-9 pr-3 h-10 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md text-sm text-zinc-900 dark:text-zinc-50 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
-                                />
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 group-focus-within:text-blue-500 transition-colors" />
+                                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                                    Medication 1
+                                </label>
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        placeholder={t('search_placeholder') || "Search e.g. Doliprane..."}
+                                        value={drug1Term}
+                                        onChange={(e) => {
+                                            setDrug1Term(e.target.value);
+                                            setDrug1Selected(null);
+                                            setResults(null);
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Enter" && canAnalyze) analyzeInteractions();
+                                        }}
+                                        className="w-full pl-9 pr-8 h-10 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md text-sm text-zinc-900 dark:text-zinc-50 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                                    />
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 group-focus-within:text-blue-500 transition-colors" />
+                                    {drug1Term && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setDrug1Term("");
+                                                setDrug1Selected(null);
+                                                setSuggestions1([]);
+                                                setResults(null);
+                                            }}
+                                            aria-label="Clear medication 1"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
+                                </div>
 
-                                {suggestions.length > 0 && (
+                                {suggestions1.length > 0 && (
                                     <div className="absolute z-50 w-full mt-2 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg shadow-xl overflow-hidden ring-1 ring-black/5">
                                         <div className="px-3 py-2 bg-zinc-50/80 dark:bg-zinc-900/80 border-b border-zinc-100 dark:border-zinc-800 flex justify-between items-center">
                                             <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-widest">{t('suggestions')}</p>
-                                            {searching && <div className="w-3 h-3 border border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></div>}
+                                            {searching1 && <div className="w-3 h-3 border border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></div>}
                                         </div>
                                         <div className="max-h-52 overflow-y-auto py-1">
-                                            {suggestions.map((drug, index) => (
+                                            {suggestions1.map((drug, index) => (
                                                 <button
                                                     key={drug.registration_number || index}
-                                                    onClick={() => addDrug(drug)}
+                                                    type="button"
+                                                    onClick={() => selectDrug1(drug)}
                                                     className="w-full text-left px-3 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-900 flex items-center justify-between group transition-colors"
                                                 >
                                                     <div className="min-w-0 pr-3">
@@ -194,40 +254,77 @@ const Interactions = () => {
                                 )}
                             </div>
 
-                            {/* Selected List Section */}
-                            <div className="mt-6">
-                                <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-50 mb-3">
-                                    {t('selected_drugs')} <span className="text-zinc-400 font-normal">({selectedDrugs.length})</span>
-                                </h3>
+                            {/* Medication 2 Input */}
+                            <div className="relative group">
+                                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                                    Medication 2
+                                </label>
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        placeholder="Search e.g. Ibuprofene..."
+                                        value={drug2Term}
+                                        onChange={(e) => {
+                                            setDrug2Term(e.target.value);
+                                            setDrug2Selected(null);
+                                            setResults(null);
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Enter" && canAnalyze) analyzeInteractions();
+                                        }}
+                                        className="w-full pl-9 pr-8 h-10 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md text-sm text-zinc-900 dark:text-zinc-50 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                                    />
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 group-focus-within:text-blue-500 transition-colors" />
+                                    {drug2Term && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setDrug2Term("");
+                                                setDrug2Selected(null);
+                                                setSuggestions2([]);
+                                                setResults(null);
+                                            }}
+                                            aria-label="Clear medication 2"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
+                                </div>
 
-                                {selectedDrugs.length === 0 ? (
-                                    <div className="text-center py-8 px-4 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-lg bg-zinc-50/50 dark:bg-zinc-900/20">
-                                        <p className="text-xs text-zinc-400">{t('no_drugs')}</p>
-                                    </div>
-                                ) : (
-                                    <div className="space-y-2">
-                                        {selectedDrugs.map((drug, index) => (
-                                            <div key={drug.registration_number || index} className="flex items-center justify-between px-3 py-2.5 bg-white dark:bg-zinc-950 rounded-md border border-zinc-200 dark:border-zinc-800 shadow-sm group hover:border-blue-200 dark:hover:border-blue-900 transition-all">
-                                                <div className="min-w-0 pr-2">
-                                                    <p className="font-medium text-sm text-zinc-900 dark:text-zinc-50 truncate">{drug.brand_name || drug.generic_name}</p>
-                                                    <p className="text-[10px] text-zinc-500 truncate mt-0.5">{drug.form}</p>
-                                                </div>
+                                {suggestions2.length > 0 && (
+                                    <div className="absolute z-50 w-full mt-2 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg shadow-xl overflow-hidden ring-1 ring-black/5">
+                                        <div className="px-3 py-2 bg-zinc-50/80 dark:bg-zinc-900/80 border-b border-zinc-100 dark:border-zinc-800 flex justify-between items-center">
+                                            <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-widest">{t('suggestions')}</p>
+                                            {searching2 && <div className="w-3 h-3 border border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></div>}
+                                        </div>
+                                        <div className="max-h-52 overflow-y-auto py-1">
+                                            {suggestions2.map((drug, index) => (
                                                 <button
-                                                    onClick={() => removeDrug(drug.registration_number)}
-                                                    className="p-1.5 text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-all shrink-0"
+                                                    key={drug.registration_number || index}
+                                                    type="button"
+                                                    onClick={() => selectDrug2(drug)}
+                                                    className="w-full text-left px-3 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-900 flex items-center justify-between group transition-colors"
                                                 >
-                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <div className="min-w-0 pr-3">
+                                                        <p className="font-medium text-sm text-zinc-900 dark:text-zinc-50 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">{drug.brand_name || drug.generic_name}</p>
+                                                        <p className="text-[10px] text-zinc-500 truncate mt-0.5">{drug.form} • {drug.dosage}</p>
+                                                    </div>
+                                                    <div className="w-6 h-6 rounded-md bg-zinc-100 dark:bg-zinc-800 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-all shrink-0">
+                                                        <Plus className="w-3.5 h-3.5" />
+                                                    </div>
                                                 </button>
-                                            </div>
-                                        ))}
+                                            ))}
+                                        </div>
                                     </div>
                                 )}
                             </div>
 
                             {/* Action Button */}
-                            <div className="mt-6">
+                            <div className="pt-2">
                                 <button
-                                    disabled={selectedDrugs.length < 2 || analyzing}
+                                    type="button"
+                                    disabled={!canAnalyze || analyzing}
                                     onClick={analyzeInteractions}
                                     className="w-full h-10 bg-blue-600 text-white font-medium text-sm rounded-md shadow-sm hover:bg-blue-700 active:scale-[0.98] transition-all disabled:bg-zinc-100 dark:disabled:bg-zinc-800 disabled:text-zinc-400 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center gap-2"
                                 >
@@ -320,7 +417,7 @@ const Interactions = () => {
                             </div>
                             <div className="text-center">
                                 <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('scanning_db')}</h3>
-                                <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t('pairs_analyzed')} ({selectedDrugs.length})</p>
+                                <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t('pairs_analyzed')} ({drugNamesReady.length})</p>
                             </div>
                         </div>
                     )}
@@ -417,6 +514,27 @@ const Interactions = () => {
                                                         {selectedLanguage === "darija" && res.darija_risk_label && (
                                                             <div className="mt-4 flex justify-end">
                                                                 <div className="text-[10px] border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-3 py-1 rounded-full font-bold" dir="rtl">{res.darija_risk_label}</div>
+                                                            </div>
+                                                        )}
+
+                                                        {Array.isArray(res.sources) && res.sources.length > 0 && (
+                                                            <div className="mt-4 pt-3 border-t border-zinc-200/70 dark:border-zinc-800">
+                                                                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                                                                    KG Sources ({res.sources.length})
+                                                                </p>
+                                                                <div className="flex flex-wrap gap-1.5">
+                                                                    {res.sources.map((src, sIdx) => (
+                                                                        <span
+                                                                            key={sIdx}
+                                                                            className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300"
+                                                                        >
+                                                                            <span className="font-medium">{src.source_doc}</span>
+                                                                            {src.source_authority && (
+                                                                                <span className="text-zinc-400">({src.source_authority})</span>
+                                                                            )}
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
                                                             </div>
                                                         )}
                                                     </div>

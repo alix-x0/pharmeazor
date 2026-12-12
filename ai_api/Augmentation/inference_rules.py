@@ -9,7 +9,6 @@ from ai_api.provenance import build_fact_version, unique_versions
 SINGLE_VALUED_RELATIONS = {
     "HAS_MAX_DOSE",
     "HAS_POSOLOGY",
-    "HAS_DOSAGE_FORM",
     "MANUFACTURED_BY",
 }
 

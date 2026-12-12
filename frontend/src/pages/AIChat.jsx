@@ -1202,7 +1202,7 @@ export default function AIChat({ embedded = false }) {
           : "max-w-7xl w-full h-full mx-auto py-4 px-3 sm:px-6 flex flex-col overflow-hidden"
       }
     >
-      <div className="relative flex flex-row flex-1 min-h-0 bg-white dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 rounded-[1.5rem] shadow-sm overflow-hidden animate-in fade-in duration-300">
+      <div className="relative flex flex-row flex-1 min-h-0 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden">
         {/* Mobile Backdrop */}
         <div
           onClick={() => setSidebarOpen(false)}
@@ -1227,9 +1227,9 @@ export default function AIChat({ embedded = false }) {
             {/* Sidebar Top Controls */}
             <div className="shrink-0 flex items-center justify-between px-3.5 pt-3.5 pb-2">
               <div className="flex items-center gap-2 px-1.5">
-                <Bot className="w-4 h-4 text-primary" />
+                <FileText className="w-4 h-4 text-slate-600 dark:text-zinc-300" />
                 <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-                  Pharmeazor AI
+                  Pharmeazor
                 </span>
               </div>
               <div className="flex items-center gap-1">
@@ -1362,7 +1362,7 @@ export default function AIChat({ embedded = false }) {
         {/* Main Chat Area */}
         <div className="flex-1 min-w-0 flex flex-col min-h-0">
           {/* Header */}
-          <div className="shrink-0 flex flex-wrap justify-between items-center gap-3 px-4 sm:px-6 py-3.5 border-b border-slate-100 dark:border-zinc-800 bg-blue-50/40 dark:bg-blue-950/15">
+          <div className="shrink-0 flex flex-wrap justify-between items-center gap-3 px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-900/40">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -1370,27 +1370,23 @@ export default function AIChat({ embedded = false }) {
                 title={t("ai_chat_toggle_sidebar")}
                 aria-label={t("ai_chat_toggle_sidebar")}
                 tabIndex={sidebarOpen ? -1 : 0}
-                className={`rounded-xl bg-white dark:bg-zinc-900 text-slate-600 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white transition-all duration-200 ease-out shrink-0 flex items-center justify-center ${
+                className={`rounded-lg bg-white dark:bg-zinc-900 text-slate-600 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white transition-all duration-200 ease-out shrink-0 flex items-center justify-center ${
                   sidebarOpen
                     ? "w-0 h-8 opacity-0 scale-90 overflow-hidden p-0 border-0 -me-2.5 pointer-events-none"
-                    : "w-8 h-8 opacity-100 scale-100 p-2 border border-slate-200/80 dark:border-zinc-800"
+                    : "w-8 h-8 opacity-100 scale-100 p-2 border border-slate-200 dark:border-zinc-800"
                 }`}
               >
                 <PanelLeft className="w-4 h-4 shrink-0" />
               </button>
-              <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4" />
-              </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-zinc-50 truncate">
+                  <h1 className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 dark:text-zinc-50 truncate">
                     {t("ai_chat_title")}
                   </h1>
                   <Badge
                     variant="secondary"
-                    className="gap-1.5 text-[11px] font-medium bg-white/80 dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-700 text-slate-600 dark:text-zinc-300"
+                    className="gap-1.5 text-[11px] font-mono font-normal bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 rounded-md"
                   >
-                    <Cpu className="w-3 h-3 text-primary" />
                     {modelName}
                   </Badge>
                 </div>
@@ -1405,7 +1401,7 @@ export default function AIChat({ embedded = false }) {
               variant="outline"
               onClick={handleNewChat}
               disabled={loading || (messages.length === 0 && !error)}
-              className="gap-2 h-8 px-3 rounded-xl text-xs font-semibold shrink-0"
+              className="gap-2 h-8 px-3 rounded-lg text-xs font-medium shrink-0"
             >
               <SquarePen className="w-3.5 h-3.5" />
               {t("ai_chat_new")}
@@ -1423,47 +1419,35 @@ export default function AIChat({ embedded = false }) {
                 {messages.length === 0 ? (
                   <motion.div
                     key="empty-state"
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.25, ease: smoothEase }}
-                    className="flex flex-col items-center justify-center min-h-full text-center py-4"
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.2, ease: smoothEase }}
+                    className="flex flex-col items-start justify-center min-h-full max-w-2xl mx-auto py-6"
                   >
-                    <motion.div
-                      initial={{ scale: 0.9, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.35, ease: smoothEase }}
-                      className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mb-4"
-                    >
-                      <Sparkles className="w-6 h-6 text-primary" />
-                    </motion.div>
-                    <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-zinc-50 tracking-tight mb-1.5">
-                      {t("ai_chat_empty_title")}
-                    </h2>
-                    <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-md mb-6">
+                    <div className="flex items-center gap-2.5 mb-2">
+                      <div className="w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 flex items-center justify-center">
+                        <FileText className="w-4 h-4 text-slate-700 dark:text-zinc-300" />
+                      </div>
+                      <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-50 tracking-tight">
+                        {t("ai_chat_empty_title")}
+                      </h2>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mb-5">
                       {t("ai_chat_empty_desc")}
                     </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl w-full">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
                       {prompts.map((prompt, idx) => (
-                        <motion.button
+                        <button
                           key={idx}
                           type="button"
                           disabled={loading}
                           onClick={() => handleSend(prompt)}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: 0.28,
-                            delay: 0.05 + idx * 0.04,
-                            ease: smoothEase,
-                          }}
-                          whileHover={{ y: -2 }}
-                          whileTap={{ scale: 0.985 }}
-                          className="text-start text-[13px] font-medium text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-900/60 border border-slate-200/70 dark:border-zinc-800 rounded-xl px-4 py-3 hover:bg-blue-50/60 dark:hover:bg-zinc-800 hover:border-primary/30 transition-colors disabled:opacity-50"
+                          className="text-start text-[12.5px] leading-snug font-medium text-slate-700 dark:text-zinc-300 bg-white dark:bg-zinc-900/50 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-zinc-800/80 hover:border-slate-300 dark:hover:border-zinc-700 transition-colors disabled:opacity-50"
                         >
                           {prompt}
-                        </motion.button>
+                        </button>
                       ))}
                     </div>
                   </motion.div>
@@ -1487,35 +1471,34 @@ export default function AIChat({ embedded = false }) {
                       return (
                         <motion.div
                           key={`${activeSessionId}-${idx}`}
-                          initial={{ opacity: 0, y: 10, scale: 0.985 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          transition={{ duration: 0.24, ease: smoothEase }}
-                          className={`group/msg flex gap-3 ${
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18, ease: smoothEase }}
+                          className={`group/msg flex ${
                             msg.role === "user" ? "justify-end" : "justify-start"
                           }`}
                         >
-                          {msg.role === "assistant" && (
-                            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                              <Bot className="w-4 h-4 text-primary" />
-                            </div>
-                          )}
-
                           <div
-                            className={`rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words transition-shadow ${
+                            className={`rounded-lg px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words ${
                               msg.role === "user"
-                                ? "max-w-[82%] sm:max-w-[75%] bg-primary text-primary-foreground rounded-br-md shadow-sm"
-                                : "max-w-[90%] sm:max-w-[85%] bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 border border-slate-200/70 dark:border-zinc-800 rounded-bl-md"
+                                ? "max-w-[85%] sm:max-w-[75%] bg-slate-100 dark:bg-zinc-800/90 text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700"
+                                : "w-full max-w-4xl bg-white dark:bg-zinc-900/60 text-slate-800 dark:text-zinc-200 border border-slate-200 dark:border-zinc-800"
                             }`}
                           >
+                            {msg.role === "user" && (
+                              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                                Query
+                              </div>
+                            )}
                             <div>{displayContent}</div>
                             {msg.role === "assistant" && !isStreamingThis && (
                               <>
                                 {(msg.model || msg.mode || msg.content) && (
-                                  <div className="mt-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 dark:text-zinc-500">
+                                  <div className="mt-2.5 pt-2 border-t border-slate-200/70 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 dark:text-zinc-500">
                                     <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                      {msg.model && <span>{msg.model}</span>}
+                                      {msg.model && <span className="font-mono">{msg.model}</span>}
                                       {msg.mode && (
-                                        <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-medium uppercase">
+                                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-medium uppercase">
                                           {msg.mode === "rag" && msg.retrievalMode
                                             ? `RAG · ${msg.retrievalMode}`
                                             : msg.mode === "kg"
@@ -1568,12 +1551,6 @@ export default function AIChat({ embedded = false }) {
                               </>
                             )}
                           </div>
-
-                          {msg.role === "user" && (
-                            <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-zinc-700 flex items-center justify-center shrink-0 mt-0.5">
-                              <User className="w-4 h-4 text-white" />
-                            </div>
-                          )}
                         </motion.div>
                       );
                     })}
@@ -1584,21 +1561,14 @@ export default function AIChat({ embedded = false }) {
               <AnimatePresence>
                 {loading && (
                   <motion.div
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.2, ease: smoothEase }}
-                    className="flex gap-3 justify-start"
+                    transition={{ duration: 0.16, ease: smoothEase }}
+                    className="flex justify-start"
                   >
-                    <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                      <Bot className="w-4 h-4 text-primary" />
-                    </div>
-                    <div className="bg-slate-50 dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2.5">
-                      <div className="flex items-center gap-1" aria-hidden="true">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary/80 animate-bounce [animation-delay:-0.3s]" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary/80 animate-bounce [animation-delay:-0.15s]" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary/80 animate-bounce" />
-                      </div>
+                    <div className="bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-4 py-2.5 flex items-center gap-2.5">
+                      <Loader2 className="w-4 h-4 text-slate-500 dark:text-zinc-400 animate-spin" />
                       <span className="text-[13px] text-slate-500 dark:text-zinc-400">
                         {t("ai_chat_thinking")}
                       </span>
@@ -1678,7 +1648,7 @@ export default function AIChat({ embedded = false }) {
               <div
                 role="group"
                 aria-label="AI answer mode"
-                className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800"
+                className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800"
               >
                 {AI_MODES.map((m) => {
                   const Icon = m.icon;
@@ -1691,10 +1661,10 @@ export default function AIChat({ embedded = false }) {
                       onClick={() => setChatMode(m.id)}
                       title={m.description}
                       aria-pressed={active}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50 ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-50 ${
                         active
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-zinc-800"
+                          ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-xs border border-slate-200 dark:border-zinc-700"
+                          : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -1708,7 +1678,7 @@ export default function AIChat({ embedded = false }) {
                 <div
                   role="group"
                   aria-label="RAG retrieval strategy"
-                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-50 dark:bg-zinc-900/70 border border-slate-200/70 dark:border-zinc-800"
+                  className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-50 dark:bg-zinc-900/70 border border-slate-200 dark:border-zinc-800"
                 >
                   {RAG_SUB_MODES.map((sub) => {
                     const active = ragMode === sub.id;
@@ -1743,13 +1713,13 @@ export default function AIChat({ embedded = false }) {
                 placeholder={t("ai_chat_placeholder")}
                 disabled={loading}
                 maxLength={4000}
-                className="flex-1 min-h-[46px] max-h-36 overflow-y-auto resize-none bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-[13.5px] leading-snug text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-[border-color,box-shadow,height] duration-150 disabled:opacity-50"
+                className="flex-1 min-h-[44px] max-h-36 overflow-y-auto resize-none bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 text-[13.5px] leading-snug text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-zinc-600 transition-colors disabled:opacity-50"
               />
               <Button
                 type="submit"
                 disabled={!input.trim() || loading}
                 aria-label={t("ai_chat_send")}
-                className="h-[46px] w-[46px] rounded-xl shrink-0 p-0 transition-transform active:scale-95"
+                className="h-[44px] w-[44px] rounded-lg shrink-0 p-0"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

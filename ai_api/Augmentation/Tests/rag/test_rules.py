@@ -313,6 +313,24 @@ class TestRAGRules(unittest.TestCase):
             len({version["version_id"] for version in decision["versions"]}), 2
         )
 
+    def test_greeting_detection_handles_multilingual_small_talk_without_clinical_false_positives(self):
+        from ai_api.Augmentation.rules import get_greeting_response, is_conversational_greeting
+
+        for msg in ("hi", "Hello!", "bonjour", "Salut ça va ?", "salam", "merci beaucoup", "مرحبا"):
+            self.assertTrue(is_conversational_greeting(msg), f"Expected greeting for {msg!r}")
+
+        for msg in (
+            "hi what is the dose of doliprane",
+            "bonjour quelle est la posologie du doliprane ?",
+            "doliprane",
+            "",
+        ):
+            self.assertFalse(is_conversational_greeting(msg), f"Unexpected greeting for {msg!r}")
+
+        self.assertIn("Pharmeazor AI", get_greeting_response("hi"))
+        self.assertIn("Bonjour", get_greeting_response("bonjour"))
+        self.assertIn("مرحباً", get_greeting_response("مرحبا"))
+
 
 if __name__ == "__main__":
     unittest.main()

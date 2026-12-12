@@ -132,6 +132,85 @@ def is_abstention_response(answer: str) -> bool:
     return any(marker in normalized for marker in _ABSTENTION_MARKERS)
 
 
+_GREETING_EXACT_EN: frozenset[str] = frozenset({
+    "hi", "hii", "hiii", "hello", "helo", "hey", "heyy", "yo", "sup",
+    "hi there", "hello there", "hey there",
+    "good morning", "good afternoon", "good evening", "morning", "evening",
+    "how are you", "how are u", "whats up", "what's up",
+    "thanks", "thank you", "thx", "ty", "thank u",
+    "ok", "okay", "bye", "goodbye", "see you", "good bye",
+    "hi pharmeazor", "hello pharmeazor", "hey pharmeazor",
+})
+
+_GREETING_EXACT_FR: frozenset[str] = frozenset({
+    "bonjour", "bonsoir", "salut", "slt", "coucou", "cc",
+    "ca va", "ça va", "cv", "comment ca va", "comment ça va",
+    "comment allez vous", "comment allez-vous",
+    "merci", "merci beaucoup", "merci bien",
+    "au revoir", "a bientot", "à bientôt", "bonne journee", "bonne journée",
+    "bonne soiree", "bonne soirée", "daccord", "d'accord", "dac",
+    "salam", "slm", "salam alaykoum", "salamou alaykoum", "marhaba", "ahlan",
+    "labas", "bonjour pharmeazor", "salut pharmeazor",
+})
+
+_GREETING_EXACT_AR: frozenset[str] = frozenset({
+    "مرحبا", "أهلا", "اهلا", "اهلين", "أهلين", "سلام",
+    "السلام عليكم", "صباح الخير", "مساء الخير",
+    "شكرا", "شكراً", "شكرا جزيلا", "كيف حالك", "لاباس",
+    "مع السلامة", "حسنا", "نعم", "أهلا وسهلا",
+})
+
+GREETING_RESPONSES: Dict[str, str] = {
+    "fr": (
+        "Bonjour ! Je suis Pharmeazor AI, votre assistant d'information pharmaceutique. "
+        "Posez-moi une question sur un médicament (posologie, contre-indications, interactions, "
+        "effets indésirables ou adaptation rénale)."
+    ),
+    "en": (
+        "Hello! I am Pharmeazor AI, your pharmaceutical information assistant. "
+        "Feel free to ask a question about a medication (dosage, contraindications, "
+        "interactions, adverse effects, or renal dose adjustment)."
+    ),
+    "ar": (
+        "مرحباً! أنا Pharmeazor AI، مساعدك للمعلومات الصيدلانية. "
+        "يمكنك طرح سؤال حول أي دواء (الجرعة، موانع الاستعمال، التداخلات الدوائية، "
+        "الآثار الجانبية، أو تعديل الجرعة لمرضى الكلى)."
+    ),
+}
+
+
+def _normalize_greeting_text(text: str) -> str:
+    cleaned = re.sub(r"[^\w\s'\u0600-\u06FF-]", " ", (text or "").strip().lower())
+    return " ".join(cleaned.split())
+
+
+def is_conversational_greeting(text: str) -> bool:
+    """Return True if *text* is a short conversational greeting/pleasantry with no clinical query."""
+    norm = _normalize_greeting_text(text)
+    if not norm or len(norm.split()) > 5:
+        return False
+    if norm in _GREETING_EXACT_EN or norm in _GREETING_EXACT_FR or norm in _GREETING_EXACT_AR:
+        return True
+    # Handle combinations like "bonjour merci", "hi how are you", "salut ca va"
+    tokens = norm.split()
+    single_word_pool = {
+        "hi", "hello", "hey", "bonjour", "bonsoir", "salut", "coucou",
+        "salam", "marhaba", "ahlan", "thanks", "thank", "you", "merci",
+        "ok", "okay", "bye", "ca", "ça", "va", "cv", "labas",
+    }
+    return len(tokens) <= 3 and all(tok in single_word_pool for tok in tokens)
+
+
+def get_greeting_response(text: str) -> str:
+    """Return a polite conversational greeting reply without any drug citations."""
+    norm = _normalize_greeting_text(text)
+    if _ARABIC_CHAR_RE.search(text or "") or norm in _GREETING_EXACT_AR:
+        return GREETING_RESPONSES["ar"]
+    if norm in _GREETING_EXACT_FR or detect_language(text or "") == "fr":
+        return GREETING_RESPONSES["fr"]
+    return GREETING_RESPONSES["en"]
+
+
 SOURCE_CITATION_RE = re.compile(r"\[\s*SOURCE:\s*([^\]]+?)\s*\]", re.IGNORECASE)
 ABSTENTION_MARKER = "[ABSTENTION: insufficient evidence]"
 _CITATION_INDEX_RE = re.compile(r"\[Source\s+(\d+)\]", re.IGNORECASE)

@@ -54,9 +54,24 @@ def get_rag_pipeline() -> Any:
             if _rag_pipeline is None:
                 from ai_api.Augmentation.rag_pipeline import AugmentedRAG
 
+                bm25_dir = API_DIR / "Retrieval" / "Keyword_Search" / "index"
+                bm25_arg = bm25_dir if (bm25_dir / "chunks.jsonl").is_file() else None
+                qdrant_url = f"http://{settings.QDRANT_HOST}:{settings.QDRANT_PORT}"
+
+                try:
+                    import httpx
+                    httpx.get(f"{qdrant_url}/collections", timeout=1.5)
+                    qdrant_reachable = True
+                except Exception:
+                    qdrant_reachable = False
+
                 _rag_pipeline = AugmentedRAG.from_corpus(
+                    bm25_index_dir=bm25_arg,
+                    qdrant_url=qdrant_url if qdrant_reachable else None,
+                    collection_name=settings.QDRANT_COLLECTION,
                     enable_keyword=True,
-                    enable_semantic=True,
+                    enable_semantic=qdrant_reachable,
+                    default_mode="hybrid" if qdrant_reachable else "keyword",
                 )
     return _rag_pipeline
 
@@ -363,9 +378,15 @@ async def rag_ask(request: RAGAskRequest) -> Dict[str, Any]:
 
     try:
         rag = get_rag_pipeline()
+        requested_mode = request.mode
+        available = rag.available_modes()
+        if requested_mode == "bm25":
+            requested_mode = "keyword"
+        if requested_mode not in available and available:
+            requested_mode = rag.default_mode if rag.default_mode in available else available[0]
         rag_answer = rag.answer(
             request.question,
-            mode=request.mode,
+            mode=requested_mode,
             limit=request.top_k,
             filter_dci=request.dci_filter,
             filter_category=request.section_category,
@@ -373,13 +394,20 @@ async def rag_ask(request: RAGAskRequest) -> Dict[str, Any]:
             filter_brand=request.brand_filter,
         )
         rag_payload = rag_answer.to_dict()
-        from ai_api.Augmentation.rules import audit_numeric_citations
+        from ai_api.Augmentation.rules import (
+            audit_numeric_citations,
+            is_conversational_greeting,
+        )
 
         rag_payload["citation_audit"] = audit_numeric_citations(
             rag_answer.answer,
             len(rag_answer.hits),
         )
-        needs_fallback = rag_answer.abstained or len(rag_answer.hits) == 0
+        is_greeting = is_conversational_greeting(request.question)
+        needs_fallback = (
+            not is_greeting
+            and (rag_answer.abstained or len(rag_answer.hits) == 0)
+        )
     except Exception as exc:
         logger.warning("RAG ask failed (%s); checking KG fallback", exc)
         rag_error = str(exc)

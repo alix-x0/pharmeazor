@@ -88,6 +88,7 @@ class TestAskOrchestrator(unittest.TestCase):
 
     def test_resolve_entities_tags_matched_keyword(self):
         session = MagicMock()
+        session.execute_read.side_effect = lambda fn, *a, **kw: fn(session, *a, **kw)
         session.run.return_value = [
             {
                 "id": "doliprane",
@@ -108,6 +109,7 @@ class TestAskOrchestrator(unittest.TestCase):
 
     def test_fetch_subgraph_uses_1_to_4_hops_for_multiple_entities(self):
         session = MagicMock()
+        session.execute_read.side_effect = lambda fn, *a, **kw: fn(session, *a, **kw)
         session.run.side_effect = [
             [{"start_name": "DOLIPRANE"}],
             [{"hops": [{"subject": "DOLIPRANE", "relation": "CONTAINS_ACTIVE_INGREDIENT", "object": "PARACÉTAMOL"}]}],
@@ -124,6 +126,7 @@ class TestAskOrchestrator(unittest.TestCase):
 
     def test_fetch_subgraph_uses_1_to_3_hops_for_single_entity(self):
         session = MagicMock()
+        session.execute_read.side_effect = lambda fn, *a, **kw: fn(session, *a, **kw)
         session.run.side_effect = [
             [{"start_name": "DOLIPRANE"}],
             [{"hops": [{"subject": "DOLIPRANE", "relation": "CONTAINS_ACTIVE_INGREDIENT", "object": "PARACÉTAMOL"}]}],
@@ -221,6 +224,7 @@ class TestAskOrchestrator(unittest.TestCase):
 
     def test_resolve_entities_prefers_exact_match_over_contains_variants(self):
         session = MagicMock()
+        session.execute_read.side_effect = lambda fn, *a, **kw: fn(session, *a, **kw)
         session.run.return_value = [
             {"id": "drug_doliprane", "name": "DOLIPRANE", "entity_type": "DRUG", "matched_keyword": "doliprane"},
             {"id": "drug_codoliprane", "name": "CODOLIPRANE", "entity_type": "DRUG", "matched_keyword": "doliprane"},
@@ -319,6 +323,17 @@ class TestAskQuestionConflictPayload(unittest.IsolatedAsyncioTestCase):
         self.assertIn("P1_SOURCE_AUTHORITY", result["answer"])
         self.assertEqual(result["trace"]["num_versions"], len(result["versions"]))
         driver.close.assert_called_once()
+
+    async def test_greeting_bypasses_neo4j_and_returns_no_sources(self):
+        with patch.object(orchestrator_module, "_open_driver") as open_driver_mock:
+            result = await ask_question("hi")
+        open_driver_mock.assert_not_called()
+        self.assertFalse(result["abstained"])
+        self.assertEqual(result["reason"], "greeting")
+        self.assertEqual(result["sources"], [])
+        self.assertEqual(result["facts_used"], [])
+        self.assertEqual(result["rules_applied"], ["GREETING_BYPASS"])
+        self.assertIn("Pharmeazor AI", result["answer"])
 
 
 if __name__ == "__main__":

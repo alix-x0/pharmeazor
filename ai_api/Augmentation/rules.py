@@ -303,8 +303,9 @@ def _normalize_numeric_text(text: str) -> str:
 
 
 def _extract_numeric_claims(text: str) -> List[str]:
-    """Extract numeric values (with optional units) while ignoring [Source N] citations."""
+    """Extract numeric values (with optional units) while ignoring [Source N] and [SOURCE: ...] citations."""
     cleaned = _CITATION_MARKER_RE.sub(" ", text or "")
+    cleaned = SOURCE_CITATION_RE.sub(" ", cleaned)
     claims: List[str] = []
     seen: set[str] = set()
     for match in _NUMERIC_CLAIM_RE.finditer(cleaned):
@@ -325,8 +326,11 @@ def _evidence_to_texts(evidence: Sequence[Any]) -> List[str]:
             texts.append(item.content or "")
             if item.header:
                 texts.append(item.header)
+            source_doc = (item.metadata or {}).get("source_doc")
+            if isinstance(source_doc, str) and source_doc.strip():
+                texts.append(source_doc)
         elif isinstance(item, dict):
-            for field in ("content", "description", "object", "subject", "summary"):
+            for field in ("content", "description", "object", "subject", "summary", "source_doc"):
                 val = item.get(field)
                 if isinstance(val, str) and val.strip():
                     texts.append(val)

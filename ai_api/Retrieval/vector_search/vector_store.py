@@ -7,12 +7,15 @@ point conversions, and batch upserts.
 
 from __future__ import annotations
 
+import atexit
 import logging
+import os
 import sys
+import threading
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -79,17 +82,52 @@ except ImportError:
         TEXT = "text"
 
 
+DEFAULT_LOCAL_STORAGE_DIR = Path(__file__).resolve().parent / "qdrant" / "storage"
+
+_CLIENT_LOCK = threading.RLock()
+_SHARED_LOCAL_CLIENTS: Dict[Path, Any] = {}
+
+
 @dataclass
 class QdrantConfig:
     """Configuration for connecting to and provisioning Qdrant."""
-    url: str = "http://127.0.0.1:6333" # Qdrant REST URL (local or cluster)
-    grpc_port: int = 6334              # Qdrant gRPC port
-    api_key: Optional[str] = None      # API key for Qdrant Cloud or protected instances
-    path: Optional[str] = None         # Embedded on-disk storage path (no server required)
+    mode: Literal["server", "local"] = "local"  # Explicit mode: never silently falls back
+    url: str = "http://127.0.0.1:6333"          # Qdrant REST URL (used when mode == "server")
+    grpc_port: int = 6334                       # Qdrant gRPC port
+    api_key: Optional[str] = None               # API key for Qdrant Cloud or protected instances
+    path: Optional[str] = None                  # Embedded on-disk storage path (used when mode == "local")
     collection_name: str = "pharmeazor_monographs"
-    timeout: float = 30.0              # Timeout in seconds for HTTP/gRPC requests
-    prefer_grpc: bool = False          # Use gRPC for high-throughput bulk insertions
-    on_disk_payload: bool = True       # Keep payloads on disk to reduce RAM consumption
+    timeout: float = 30.0                       # Timeout in seconds for HTTP/gRPC requests
+    prefer_grpc: bool = False                   # Use gRPC for high-throughput bulk insertions
+    on_disk_payload: bool = True                # Keep payloads on disk to reduce RAM consumption
+
+    @classmethod
+    def from_env(cls) -> "QdrantConfig":
+        """Build QdrantConfig from environment variables without silent mode fallback."""
+        env_url = os.getenv("QDRANT_URL", "").strip()
+        env_path = os.getenv("QDRANT_PATH", "").strip() or None
+        env_mode = os.getenv("QDRANT_MODE", "").strip().lower()
+        env_collection = os.getenv("QDRANT_COLLECTION", "").strip() or "pharmeazor_monographs"
+        env_api_key = os.getenv("QDRANT_API_KEY", "").strip() or None
+
+        if env_mode:
+            if env_mode not in ("server", "local"):
+                raise ValueError(
+                    f"Invalid QDRANT_MODE='{env_mode}'. Expected 'server' or 'local'."
+                )
+            resolved_mode: Literal["server", "local"] = env_mode  # type: ignore[assignment]
+        elif env_url:
+            resolved_mode = "server"
+        else:
+            resolved_mode = "local"
+
+        return cls(
+            mode=resolved_mode,
+            url=env_url or "http://127.0.0.1:6333",
+            api_key=env_api_key,
+            path=env_path,
+            collection_name=env_collection,
+        )
 
 
 def chunk_id_to_uuid(chunk_id: str) -> str:
@@ -112,61 +150,84 @@ class QdrantVectorStore:
         embedding_config: Optional[EmbeddingConfig] = None,
         client: Optional[Any] = None,
     ):
-        self.config = config or QdrantConfig()
+        self.config = config or QdrantConfig.from_env()
         self.embedding_config = embedding_config or EmbeddingConfig()
         self._client = client
 
+    def _resolve_local_path(self) -> Path:
+        if self.config.path:
+            return Path(self.config.path).resolve()
+        return DEFAULT_LOCAL_STORAGE_DIR.resolve()
+
     def get_client(self) -> Any:
-        """Initializes or returns the active QdrantClient instance."""
+        """Initializes or returns the active QdrantClient instance (thread-safe)."""
         if self._client is not None:
             return self._client
 
-        if not _QDRANT_AVAILABLE:
-            raise ImportError(
-                "The `qdrant-client` package is not installed. "
-                "Install it with: pip install qdrant-client"
-            )
+        with _CLIENT_LOCK:
+            if self._client is not None:
+                return self._client
 
-        # Embedded on-disk mode if explicitly requested
-        if self.config.path:
-            p = Path(self.config.path)
-            p.mkdir(parents=True, exist_ok=True)
-            logger.info("Connecting to embedded Qdrant database at: %s", p)
-            self._client = QdrantClient(path=str(p))
-            return self._client
+            if not _QDRANT_AVAILABLE:
+                raise ImportError(
+                    "The `qdrant-client` package is not installed. "
+                    "Install it with: pip install qdrant-client"
+                )
 
-        # Try standalone server via HTTP / REST; if unreachable, fall back to embedded storage
-        try:
-            logger.info("Connecting to Qdrant server at: %s", self.config.url)
-            client = QdrantClient(
-                url=self.config.url,
-                api_key=self.config.api_key,
-                timeout=3.0,
-                prefer_grpc=self.config.prefer_grpc,
-            )
-            # Test connectivity
-            client.get_collections()
+            if self.config.mode == "server":
+                logger.info("Connecting to Qdrant server at: %s", self.config.url)
+                try:
+                    client = QdrantClient(
+                        url=self.config.url,
+                        api_key=self.config.api_key,
+                        timeout=self.config.timeout,
+                        prefer_grpc=self.config.prefer_grpc,
+                    )
+                    client.get_collections()
+                except Exception as e:
+                    raise ConnectionError(
+                        f"Qdrant server at '{self.config.url}' is unreachable ({e}). "
+                        "Start the Qdrant server (e.g. Docker on port 6333) or explicitly "
+                        "set QDRANT_MODE=local to use embedded local storage."
+                    ) from e
+                self._client = client
+                return self._client
+
+            # Explicit local embedded mode: share one QdrantClient per storage path in this process
+            local_path = self._resolve_local_path()
+            if local_path in _SHARED_LOCAL_CLIENTS:
+                self._client = _SHARED_LOCAL_CLIENTS[local_path]
+                return self._client
+
+            local_path.mkdir(parents=True, exist_ok=True)
+            logger.info("Connecting to shared embedded Qdrant storage at: %s", local_path)
+            try:
+                client = QdrantClient(path=str(local_path))
+            except Exception as e:
+                raise RuntimeError(
+                    f"Failed to open Qdrant local storage at '{local_path}': {e}. "
+                    "Only one OS process can access local Qdrant storage at a time. "
+                    "Stop other Python/uvicorn processes using this folder, or run a "
+                    "dedicated Qdrant server (QDRANT_MODE=server) for concurrent access."
+                ) from e
+
+            _SHARED_LOCAL_CLIENTS[local_path] = client
             self._client = client
             return self._client
-        except Exception as e:
-            base_dir = Path(__file__).resolve().parent
-            primary_path = base_dir / "qdrant" / "storage"
-            nested_path = base_dir / "qdrant" / "qdrant" / "storage"
-            collection_name = self.config.collection_name
-            if (primary_path / "collection" / collection_name).exists():
-                fallback_path = primary_path
-            elif (nested_path / "collection" / collection_name).exists():
-                fallback_path = nested_path
-            else:
-                fallback_path = primary_path
-            fallback_path.mkdir(parents=True, exist_ok=True)
-            logger.warning(
-                "Qdrant server at %s is not running (%s). "
-                "Automatically using local disk storage at: %s",
-                self.config.url, e, fallback_path
-            )
-            self._client = QdrantClient(path=str(fallback_path))
-            return self._client
+
+    def close(self) -> None:
+        """Release this store's client reference (closes shared local client if registered)."""
+        with _CLIENT_LOCK:
+            if self._client is None:
+                return
+            for path, cached in list(_SHARED_LOCAL_CLIENTS.items()):
+                if cached is self._client:
+                    try:
+                        cached.close()
+                    except Exception:
+                        pass
+                    _SHARED_LOCAL_CLIENTS.pop(path, None)
+            self._client = None
 
     def collection_exists(self, collection_name: Optional[str] = None) -> bool:
         """Checks if a collection exists in Qdrant."""
@@ -336,5 +397,18 @@ class QdrantVectorStore:
 
         return existing_ids
 
+
+def close_all_clients() -> None:
+    """Close all shared embedded QdrantClient instances cleanly."""
+    with _CLIENT_LOCK:
+        for path, client in list(_SHARED_LOCAL_CLIENTS.items()):
+            try:
+                client.close()
+            except Exception as e:
+                logger.debug("Error closing Qdrant client for %s: %s", path, e)
+            _SHARED_LOCAL_CLIENTS.pop(path, None)
+
+
+atexit.register(close_all_clients)
 
 default_store = QdrantVectorStore()

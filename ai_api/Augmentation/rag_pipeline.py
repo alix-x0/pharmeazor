@@ -202,16 +202,21 @@ class AugmentedRAG:
             from ai_api.Retrieval.vector_search.vector_store import (
                 QdrantConfig,
                 QdrantVectorStore,
+                default_store,
             )
 
             resolved_embedder = embedder or BGEM3Embedder()
             if vector_store is not None:
                 resolved_store = vector_store
+            elif qdrant_url is None and qdrant_path is None and collection_name is None:
+                resolved_store = default_store
             else:
-                q_cfg = QdrantConfig()
+                q_cfg = QdrantConfig.from_env()
                 if qdrant_url:
+                    q_cfg.mode = "server"
                     q_cfg.url = qdrant_url
                 if qdrant_path:
+                    q_cfg.mode = "local"
                     q_cfg.path = qdrant_path
                 if collection_name:
                     q_cfg.collection_name = collection_name

@@ -100,9 +100,12 @@ def get_graph_storage() -> Any:
 
 @app.on_event("shutdown")
 def close_graph_storage() -> None:
-    """Release the Neo4j driver pool if a KG endpoint initialized it."""
+    """Release the Neo4j driver pool and shared Qdrant clients on shutdown."""
     if _graph_storage is not None:
         _graph_storage.close()
+    from ai_api.Retrieval.vector_search.vector_store import close_all_clients
+
+    close_all_clients()
 
 QUESTION_PAGE = """<!doctype html>
 <html lang="en">
